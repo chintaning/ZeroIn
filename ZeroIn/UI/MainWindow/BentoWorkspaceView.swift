@@ -50,6 +50,19 @@ struct BentoWorkspaceView: View {
         allTasks.filter { !$0.isCompleted }
     }
 
+    private func taskCounts(for project: Project?) -> (completed: Int, total: Int) {
+        let base = allTasks.filter { task in
+            if let project {
+                return task.project?.id == project.id
+            } else {
+                return task.project == nil
+            }
+        }
+        let scoped = activeTab == .focusToday ? base.filter { $0.isIncludedInToday } : base
+        let completed = scoped.filter(\.isCompleted).count
+        return (completed, scoped.count)
+    }
+
     private func tasks(for project: Project?) -> [TaskItem] {
         let base = incompleteTasks.filter { task in
             if let project {
@@ -275,16 +288,19 @@ struct BentoWorkspaceView: View {
                 columns: [GridItem(.adaptive(minimum: 305, maximum: 420), spacing: 16, alignment: .top)],
                 spacing: 16
             ) {
-                if activeTab == .focusToday {
+                if activeTab == .focusToday || allTasks.contains(where: { $0.isIncludedInToday }) {
                     todayPulseTile
                 }
 
                 ForEach(activeProjects) { project in
                     let projectTasks = tasks(for: project)
-                    if activeTab != .focusToday || !projectTasks.isEmpty {
+                    let counts = taskCounts(for: project)
+                    if activeTab != .focusToday || !projectTasks.isEmpty || counts.total > 0 {
                         ProjectBentoTile(
                             project: project,
                             tasks: projectTasks,
+                            completedCount: counts.completed,
+                            totalCount: counts.total,
                             selectedTask: $selectedTask,
                             onExpand: {
                                 withAnimation(.snappy(duration: 0.22)) {
@@ -298,10 +314,13 @@ struct BentoWorkspaceView: View {
                 }
 
                 let unassignedTasks = tasks(for: nil)
+                let unassignedCounts = taskCounts(for: nil)
                 if !unassignedTasks.isEmpty {
                     ProjectBentoTile(
                         project: nil,
                         tasks: unassignedTasks,
+                        completedCount: unassignedCounts.completed,
+                        totalCount: unassignedCounts.total,
                         selectedTask: $selectedTask,
                         onExpand: {
                             withAnimation(.snappy(duration: 0.22)) {
@@ -322,53 +341,65 @@ struct BentoWorkspaceView: View {
     }
 
     private var todayPulseTile: some View {
-        let todayTotal = incompleteTasks.filter { $0.isIncludedInToday }.count
-        let goalSeconds = TimeInterval(max(0, timerEngine.dailyGoalMinutes) * 60)
-        let progress = goalSeconds > 0 ? min(1.0, todayTrackedDuration / goalSeconds) : 0
+        let todayTasks = allTasks.filter { $0.isIncludedInToday }
+        let completedToday = todayTasks.filter(\.isCompleted).count
+        let totalToday = todayTasks.count
+        let ratio = totalToday > 0 ? Double(completedToday) / Double(totalToday) : 0
+        let percent = Int((ratio * 100).rounded())
+        let segmentCount = 22
+        let filledSegments = Int((ratio * Double(segmentCount)).rounded())
 
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Today's Pulse", systemImage: "star.fill")
+                Label("Today's Progress", systemImage: "star.fill")
                     .font(.system(.headline, design: .rounded).weight(.bold))
                     .foregroundStyle(.orange)
-                Spacer()
-                Text("\(todayTotal) active")
-                    .font(.caption.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.primary.opacity(0.06)))
-            }
 
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(TimeFormatting.formatCompact(todayTrackedDuration))
-                    .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
-                    .contentTransition(.numericText())
-                if goalSeconds > 0 {
-                    Text("/ \(TimeFormatting.formatCompact(goalSeconds)) goal")
-                        .font(.callout)
+                Spacer()
+
+                if todayTrackedDuration > 0 {
+                    Text("\(TimeFormatting.formatCompact(todayTrackedDuration)) today")
+                        .font(.caption.monospacedDigit().weight(.semibold))
                         .foregroundStyle(.secondary)
-                } else {
-                    Text("tracked today")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Color.primary.opacity(0.06)))
                 }
             }
 
-            if goalSeconds > 0 {
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(String(format: "%02d", completedToday))
+                    .font(.system(size: 32, weight: .light, design: .rounded).monospacedDigit())
+                    .contentTransition(.numericText())
+                Text("/ \(String(format: "%02d", totalToday))")
+                    .font(.system(.title3, design: .rounded).monospacedDigit().weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
+
+                Spacer()
+            }
+
+            HStack(spacing: 10) {
+                HStack(spacing: 3.5) {
+                    ForEach(0..<segmentCount, id: \.self) { idx in
                         Capsule()
-                            .fill(Color.primary.opacity(0.08))
-                        Capsule()
-                            .fill(themeManager.accentHeroGradient)
-                            .frame(width: max(8, geo.size.width * progress))
+                            .fill(idx < filledSegments ? AnyShapeStyle(themeManager.accentHeroGradient) : AnyShapeStyle(Color.primary.opacity(0.14)))
+                            .frame(width: 4, height: 18)
                     }
                 }
-                .frame(height: 8)
-            }
 
-            Spacer(minLength: 0)
+                Spacer(minLength: 4)
+
+                Text("\(percent)%")
+                    .font(.caption.monospacedDigit().weight(.bold))
+                    .contentTransition(.numericText())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(themeManager.accentHeroGradient))
+            }
+            .animation(.snappy(duration: 0.22), value: completedToday)
+            .animation(.snappy(duration: 0.22), value: totalToday)
         }
         .padding(16)
         .frame(minHeight: 168)
@@ -580,6 +611,8 @@ private struct ProjectBentoTile: View {
 
     let project: Project?
     let tasks: [TaskItem]
+    let completedCount: Int
+    let totalCount: Int
     @Binding var selectedTask: TaskItem?
     let onExpand: () -> Void
     let onAddTask: () -> Void
@@ -649,6 +682,31 @@ private struct ProjectBentoTile: View {
             }
             .contentShape(Rectangle())
             .onTapGesture(perform: onExpand)
+
+            if totalCount > 0 {
+                let ratio = Double(completedCount) / Double(totalCount)
+                let percent = Int((ratio * 100).rounded())
+
+                HStack(spacing: 8) {
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule()
+                                .fill(Color.primary.opacity(0.09))
+                            Capsule()
+                                .fill(accentColor)
+                                .frame(width: ratio > 0 ? max(6, geo.size.width * ratio) : 0)
+                        }
+                    }
+                    .frame(height: 5)
+
+                    Text("\(String(format: "%02d", completedCount))/\(String(format: "%02d", totalCount)) · \(percent)%")
+                        .font(.caption2.monospacedDigit().weight(.semibold))
+                        .contentTransition(.numericText())
+                        .foregroundStyle(.secondary)
+                }
+                .animation(.snappy(duration: 0.22), value: completedCount)
+                .animation(.snappy(duration: 0.22), value: totalCount)
+            }
 
             Divider().opacity(0.4)
 
