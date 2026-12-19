@@ -1,0 +1,465 @@
+import Foundation
+import Observation
+import SwiftData
+
+enum FocusMode: String, CaseIterable, Identifiable, Sendable {
+    case stopwatch
+    case pomodoro
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .stopwatch: return "Stopwatch"
+        case .pomodoro: return "Pomodoro"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .stopwatch: return "stopwatch"
+        case .pomodoro: return "timer"
+        }
+    }
+}
+
+@Observable
+@MainActor
+final class TimerEngine {
+    private enum HeartbeatKey {
+        static let sessionID = "zeroin.heartbeat.sessionID"
+        static let timestamp = "zeroin.heartbeat.timestamp"
+        static let lastTaskID = "zeroin.lastTaskID"
+    }
+
+    enum FocusSettingsKey {
+        static let focusMode = "zeroin.focus.mode"
+        static let pomodoroMinutes = "zeroin.focus.pomodoroMinutes"
+        static let dailyGoalMinutes = "zeroin.focus.dailyGoalMinutes"
+    }
+
+    private let modelContext: ModelContext
+    private let notificationService: any MilestoneScheduling
+    private let userDefaults: UserDefaults
+    private let dateProvider: () -> Date
+
+    private(set) var activeTask: TaskItem?
+    private(set) var activeSession: TimeSession?
+    private(set) var currentTime: Date
+
+    var focusMode: FocusMode {
+        didSet {
+            userDefaults.set(focusMode.rawValue, forKey: FocusSettingsKey.focusMode)
+        }
+    }
+
+    var pomodoroMinutes: Int {
+        didSet {
+            userDefaults.set(pomodoroMinutes, forKey: FocusSettingsKey.pomodoroMinutes)
+        }
+    }
+
+    var dailyGoalMinutes: Int {
+        didSet {
+            userDefaults.set(dailyGoalMinutes, forKey: FocusSettingsKey.dailyGoalMinutes)
+        }
+    }
+
+    private var tickTask: Task<Void, Never>?
+
+    init(
+        modelContext: ModelContext,
+        notificationService: any MilestoneScheduling = NotificationService.shared,
+        userDefaults: UserDefaults = .standard,
+        dateProvider: @escaping () -> Date = { Date() }
+    ) {
+        self.modelContext = modelContext
+        self.notificationService = notificationService
+        self.userDefaults = userDefaults
+        self.dateProvider = dateProvider
+        self.currentTime = dateProvider()
+
+        let savedMode = userDefaults.string(forKey: FocusSettingsKey.focusMode) ?? FocusMode.stopwatch.rawValue
+        self.focusMode = FocusMode(rawValue: savedMode) ?? .stopwatch
+
+        let savedPomodoro = userDefaults.integer(forKey: FocusSettingsKey.pomodoroMinutes)
+        self.pomodoroMinutes = savedPomodoro > 0 ? savedPomodoro : 25
+
+        if userDefaults.object(forKey: FocusSettingsKey.dailyGoalMinutes) == nil {
+            userDefaults.set(240, forKey: FocusSettingsKey.dailyGoalMinutes)
+        }
+        self.dailyGoalMinutes = userDefaults.integer(forKey: FocusSettingsKey.dailyGoalMinutes)
+    }
+
+    func isRunning(_ task: TaskItem) -> Bool {
+        activeTask?.id == task.id && activeSession != nil
+    }
+
+    /// Cumulative elapsed time across all sessions for the currently active task.
+    var activeTaskCumulativeElapsed: TimeInterval {
+        guard let activeTask else { return 0 }
+        return activeTask.totalDuration(at: currentTime)
+    }
+
+    /// Elapsed time of only the current active Play -> Pause session.
+    var activeSessionElapsed: TimeInterval {
+        guard let activeSession else { return 0 }
+        return activeSession.elapsedDuration(at: currentTime)
+    }
+
+    var pomodoroTotalDuration: TimeInterval {
+        TimeInterval(max(1, pomodoroMinutes) * 60)
+    }
+
+    var pomodoroRemaining: TimeInterval {
+        max(0, pomodoroTotalDuration - activeSessionElapsed)
+    }
+
+    var isPomodoroCompleted: Bool {
+        focusMode == .pomodoro && activeSession != nil && activeSessionElapsed >= pomodoroTotalDuration
+    }
+
+    var menuBarLabelText: String? {
+        guard let activeTask, activeSession != nil else { return nil }
+        if focusMode == .pomodoro {
+            return TimeFormatting.formatMenuBarLabel(
+                title: activeTask.title,
+                elapsed: pomodoroRemaining,
+                prefixSymbol: "⏱"
+            )
+        }
+        return TimeFormatting.formatMenuBarLabel(
+            title: activeTask.title,
+            elapsed: activeTaskCumulativeElapsed,
+            prefixSymbol: "▶"
+        )
+    }
+
+    /// Closes any unclosed sessions left behind by an unexpected crash or force-quit.
+    func recoverOrphanSessionsIfNeeded() {
+        let descriptor = FetchDescriptor<TimeSession>(
+            predicate: #Predicate { $0.endTime == nil }
+        )
+        guard let openSessions = try? modelContext.fetch(descriptor), !openSessions.isEmpty else {
+            clearHeartbeat()
+            return
+        }
+
+        let storedSessionID = userDefaults.string(forKey: HeartbeatKey.sessionID)
+        let storedTimestamp = userDefaults.double(forKey: HeartbeatKey.timestamp)
+        let heartbeatDate = storedTimestamp > 0 ? Date(timeIntervalSince1970: storedTimestamp) : nil
+
+        for session in openSessions {
+            if let heartbeatDate, storedSessionID == session.id.uuidString {
+                session.close(at: max(session.startTime, heartbeatDate))
+            } else {
+                session.close(at: session.startTime)
+            }
+        }
+
+        saveContext()
+        clearHeartbeat()
+    }
+
+    func play(task: TaskItem) {
+        if activeTask?.id == task.id, activeSession != nil {
+            return
+        }
+
+        if activeSession != nil {
+            pause()
+        }
+
+        if task.isCompleted || task.status != .inProgress {
+            task.status = .inProgress
+        }
+
+        let now = dateProvider()
+        currentTime = now
+
+        let session = TimeSession(startTime: now, endTime: nil, duration: 0, task: task)
+        modelContext.insert(session)
+        task.sessions.append(session)
+
+        activeTask = task
+        activeSession = session
+        userDefaults.set(task.id.uuidString, forKey: HeartbeatKey.lastTaskID)
+        saveContext()
+
+        recordHeartbeat(sessionID: session.id, date: now)
+        startTicker()
+
+        notificationService.requestAuthorizationIfNeeded()
+        if focusMode == .pomodoro {
+            notificationService.schedulePomodoroCompletion(
+                for: task.title,
+                sessionID: session.id,
+                durationMinutes: pomodoroMinutes
+            )
+        } else {
+            notificationService.scheduleMilestones(for: task.title, sessionID: session.id)
+        }
+    }
+
+    func pause() {
+        stopTicker()
+        notificationService.cancelMilestones()
+        clearHeartbeat()
+
+        guard let session = activeSession else {
+            activeTask = nil
+            return
+        }
+
+        let now = dateProvider()
+        currentTime = now
+        session.close(at: now)
+
+        if let pausedTask = activeTask, pausedTask.status == .inProgress {
+            pausedTask.status = .todo
+        }
+
+        activeSession = nil
+        activeTask = nil
+        saveContext()
+    }
+
+    func toggle(task: TaskItem) {
+        if isRunning(task) {
+            pause()
+        } else {
+            play(task: task)
+        }
+    }
+
+    /// Toggles the currently running task, or resumes the most recently played / first active task.
+    func toggleActiveOrLastTask() {
+        if activeSession != nil {
+            pause()
+            return
+        }
+
+        let tasks = (try? modelContext.fetch(FetchDescriptor<TaskItem>(
+            predicate: #Predicate { !$0.isCompleted },
+            sortBy: [SortDescriptor(\TaskItem.sortOrder), SortDescriptor(\TaskItem.createdAt)]
+        ))) ?? []
+
+        if let lastIDString = userDefaults.string(forKey: HeartbeatKey.lastTaskID),
+           let lastID = UUID(uuidString: lastIDString),
+           let lastTask = tasks.first(where: { $0.id == lastID }) {
+            play(task: lastTask)
+        } else if let firstTask = tasks.first {
+            play(task: firstTask)
+        }
+    }
+
+    func toggleCompletion(for task: TaskItem) {
+        if !task.isCompleted {
+            if isRunning(task) {
+                pause()
+            }
+            task.status = .done
+            task.completedAt = dateProvider()
+        } else {
+            task.status = .todo
+        }
+        saveContext()
+    }
+
+    func moveTask(_ task: TaskItem, to status: TaskStatus, insertAt targetIndex: Int? = nil, within columnTasks: [TaskItem] = []) {
+        if status == .done, isRunning(task) {
+            pause()
+        }
+
+        let now = dateProvider()
+        task.status = status
+        if status == .done {
+            task.completedAt = now
+        }
+
+        if let targetIndex {
+            var ordered = columnTasks.filter { $0.id != task.id }
+            let clamped = max(0, min(targetIndex, ordered.count))
+            ordered.insert(task, at: clamped)
+            for (index, item) in ordered.enumerated() {
+                item.sortOrder = index
+            }
+        } else if !columnTasks.isEmpty {
+            let maxOrder = columnTasks.filter { $0.id != task.id }.map(\.sortOrder).max() ?? -1
+            task.sortOrder = maxOrder + 1
+        }
+
+        saveContext()
+    }
+
+    @discardableResult
+    func createTask(
+        rawInput: String,
+        defaultProject: Project? = nil,
+        markToday: Bool = false,
+        priority: TaskPriority = .none,
+        status: TaskStatus = .todo,
+        dueDate: Date? = nil,
+        notes: String = "",
+        startImmediately: Bool = false
+    ) -> TaskItem? {
+        let parsed = QuickAddParser.parse(rawInput, referenceDate: dateProvider())
+        guard !parsed.title.isEmpty else { return nil }
+
+        let resolvedProject: Project?
+        if let projectName = parsed.projectName {
+            resolvedProject = findOrCreateProject(named: projectName)
+        } else {
+            resolvedProject = defaultProject
+        }
+
+        let resolvedDueDate = dueDate ?? parsed.dueDate
+        let nextOrder = nextSortOrder(in: resolvedProject)
+        let task = TaskItem(
+            title: parsed.title,
+            notes: notes,
+            priority: priority,
+            status: status,
+            dueDate: resolvedDueDate,
+            isToday: markToday,
+            sortOrder: nextOrder,
+            createdAt: dateProvider(),
+            project: resolvedProject
+        )
+
+        modelContext.insert(task)
+        saveContext()
+
+        if startImmediately {
+            play(task: task)
+        }
+
+        return task
+    }
+
+    @discardableResult
+    func createProject(name: String, colorHex: String? = nil) -> Project? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        let existingProjects = (try? modelContext.fetch(FetchDescriptor<Project>())) ?? []
+        let resolvedHex = colorHex ?? ProjectPalette.nextColorHex(existingCount: existingProjects.count)
+        let nextOrder = (existingProjects.map(\.sortOrder).max() ?? -1) + 1
+
+        let project = Project(
+            name: trimmed,
+            colorHex: resolvedHex,
+            createdAt: dateProvider(),
+            sortOrder: nextOrder
+        )
+        modelContext.insert(project)
+        saveContext()
+        return project
+    }
+
+    func deleteTask(_ task: TaskItem) {
+        if isRunning(task) {
+            pause()
+        }
+        modelContext.delete(task)
+        saveContext()
+    }
+
+    func deleteProject(_ project: Project) {
+        if let activeTask, activeTask.project?.id == project.id {
+            activeTask.project = nil
+        }
+        modelContext.delete(project)
+        saveContext()
+    }
+
+    func updateSession(_ session: TimeSession, startTime: Date, endTime: Date) {
+        session.updateInterval(start: startTime, end: endTime)
+        saveContext()
+    }
+
+    func deleteSession(_ session: TimeSession) {
+        if activeSession?.id == session.id {
+            stopTicker()
+            notificationService.cancelMilestones()
+            clearHeartbeat()
+            activeSession = nil
+            activeTask = nil
+        }
+        modelContext.delete(session)
+        saveContext()
+    }
+
+    @discardableResult
+    func addManualSession(to task: TaskItem, startTime: Date, endTime: Date) -> TimeSession {
+        let clampedEnd = max(startTime, endTime)
+        let session = TimeSession(startTime: startTime, endTime: clampedEnd, task: task)
+        modelContext.insert(session)
+        task.sessions.append(session)
+        saveContext()
+        return session
+    }
+
+    func saveContext() {
+        try? modelContext.save()
+    }
+
+    // MARK: - Private Helpers
+
+    private func findOrCreateProject(named name: String) -> Project {
+        let projects = (try? modelContext.fetch(FetchDescriptor<Project>())) ?? []
+        if let existing = projects.first(where: {
+            $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame
+        }) {
+            if existing.isArchived {
+                existing.isArchived = false
+            }
+            return existing
+        }
+
+        let newProject = Project(
+            name: name,
+            colorHex: ProjectPalette.nextColorHex(existingCount: projects.count),
+            createdAt: dateProvider(),
+            sortOrder: (projects.map(\.sortOrder).max() ?? -1) + 1
+        )
+        modelContext.insert(newProject)
+        return newProject
+    }
+
+    private func nextSortOrder(in project: Project?) -> Int {
+        let tasks = (try? modelContext.fetch(FetchDescriptor<TaskItem>())) ?? []
+        let scoped = tasks.filter { $0.project?.id == project?.id }
+        return (scoped.map(\.sortOrder).max() ?? -1) + 1
+    }
+
+    private func startTicker() {
+        stopTicker()
+        tickTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, let self else { break }
+                let now = self.dateProvider()
+                self.currentTime = now
+                if let sessionID = self.activeSession?.id {
+                    self.recordHeartbeat(sessionID: sessionID, date: now)
+                }
+            }
+        }
+    }
+
+    private func stopTicker() {
+        tickTask?.cancel()
+        tickTask = nil
+    }
+
+    private func recordHeartbeat(sessionID: UUID, date: Date) {
+        userDefaults.set(sessionID.uuidString, forKey: HeartbeatKey.sessionID)
+        userDefaults.set(date.timeIntervalSince1970, forKey: HeartbeatKey.timestamp)
+    }
+
+    private func clearHeartbeat() {
+        userDefaults.removeObject(forKey: HeartbeatKey.sessionID)
+        userDefaults.removeObject(forKey: HeartbeatKey.timestamp)
+    }
+}

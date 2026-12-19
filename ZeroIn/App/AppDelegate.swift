@@ -1,0 +1,118 @@
+import AppKit
+import Foundation
+import SwiftData
+import UserNotifications
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    weak var timerEngine: TimerEngine?
+    private(set) var menuBarController: MenuBarController?
+
+    private var sleepObserver: NSObjectProtocol?
+    private var windowCloseObserver: NSObjectProtocol?
+    private var windowBecomeKeyObserver: NSObjectProtocol?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            UNUserNotificationCenter.current().delegate = self
+        }
+
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.timerEngine?.pause()
+            }
+        }
+
+        windowCloseObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                // Wait one run-loop turn so NSWindow.isVisible reflects the closed state.
+                try? await Task.sleep(for: .milliseconds(50))
+                self?.refreshDockVisibility()
+            }
+        }
+
+        windowBecomeKeyObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let window = notification.object as? NSWindow else {
+                return
+            }
+            Task { @MainActor in
+                guard Self.isStandardAppWindow(window) else { return }
+                self?.showDockIconIfNeeded()
+            }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        HotKeyService.shared.unregister()
+        timerEngine?.pause()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    func configureMenuBar(
+        timerEngine: TimerEngine,
+        themeManager: ThemeManager,
+        modelContainer: ModelContainer,
+        openMainWindow: @escaping () -> Void,
+        openSettings: @escaping () -> Void
+    ) {
+        self.timerEngine = timerEngine
+        if let menuBarController {
+            menuBarController.openMainWindow = openMainWindow
+            menuBarController.openSettings = openSettings
+        } else {
+            menuBarController = MenuBarController(
+                timerEngine: timerEngine,
+                themeManager: themeManager,
+                modelContainer: modelContainer,
+                openMainWindow: openMainWindow,
+                openSettings: openSettings
+            )
+        }
+    }
+
+    func showDockIconIfNeeded() {
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+        }
+    }
+
+    func refreshDockVisibility() {
+        let hasVisibleWindow = NSApp.windows.contains { window in
+            window.isVisible && Self.isStandardAppWindow(window)
+        }
+        let desiredPolicy: NSApplication.ActivationPolicy = hasVisibleWindow ? .regular : .accessory
+        if NSApp.activationPolicy() != desiredPolicy {
+            NSApp.setActivationPolicy(desiredPolicy)
+        }
+    }
+
+    private static func isStandardAppWindow(_ window: NSWindow) -> Bool {
+        guard window.level == .normal, window.canBecomeKey else { return false }
+        let className = NSStringFromClass(type(of: window))
+        return !className.contains("MenuBarExtra") && !className.contains("StatusBar")
+    }
+
+    // MARK: - UNUserNotificationCenterDelegate
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
+    }
+}

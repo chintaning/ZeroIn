@@ -1,0 +1,97 @@
+import SwiftData
+import SwiftUI
+
+@main
+struct ZeroInApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+
+    private let persistenceController: PersistenceController
+    @State private var timerEngine: TimerEngine
+    @State private var themeManager = ThemeManager.shared
+    @State private var updateService = UpdateService.shared
+
+    init() {
+        let controller = PersistenceController.shared
+        self.persistenceController = controller
+
+        let engine = TimerEngine(
+            modelContext: controller.container.mainContext,
+            notificationService: NotificationService.shared
+        )
+        engine.recoverOrphanSessionsIfNeeded()
+        _timerEngine = State(initialValue: engine)
+    }
+
+    var body: some Scene {
+        Window("ZeroIn", id: "main") {
+            MainWindowView()
+                .environment(timerEngine)
+                .environment(themeManager)
+                .environment(updateService)
+                .modelContainer(persistenceController.container)
+                .preferredColorScheme(themeManager.appearanceMode.colorScheme)
+                .tint(themeManager.accentColor)
+                .sheet(isPresented: $updateService.isUpdateSheetPresented) {
+                    UpdateSheetView()
+                        .environment(themeManager)
+                        .environment(updateService)
+                }
+                .onAppear {
+                    themeManager.applySystemWindowAppearance()
+                    appDelegate.configureMenuBar(
+                        timerEngine: timerEngine,
+                        themeManager: themeManager,
+                        modelContainer: persistenceController.container,
+                        openMainWindow: openMainWindow,
+                        openSettings: openSettingsWindow
+                    )
+                    appDelegate.showDockIconIfNeeded()
+                    updateService.checkOnLaunchIfNeeded()
+                }
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1160, height: 740)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates...") {
+                    openMainWindow()
+                    Task {
+                        await updateService.checkForUpdates(userInitiated: true)
+                    }
+                }
+            }
+            CommandGroup(replacing: .newItem) {
+                Button("Open Main Window") {
+                    openMainWindow()
+                }
+                .keyboardShortcut("0", modifiers: [.command])
+            }
+        }
+
+        Settings {
+            SettingsView()
+                .environment(timerEngine)
+                .environment(themeManager)
+                .environment(updateService)
+                .preferredColorScheme(themeManager.appearanceMode.colorScheme)
+                .tint(themeManager.accentColor)
+                .onAppear {
+                    appDelegate.showDockIconIfNeeded()
+                }
+        }
+    }
+
+    private func openMainWindow() {
+        appDelegate.showDockIconIfNeeded()
+        openWindow(id: "main")
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func openSettingsWindow() {
+        appDelegate.showDockIconIfNeeded()
+        openSettings()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}

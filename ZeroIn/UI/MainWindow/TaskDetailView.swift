@@ -1,0 +1,459 @@
+import SwiftData
+import SwiftUI
+
+struct TaskDetailView: View {
+    @Environment(TimerEngine.self) private var timerEngine
+    @Environment(\.colorScheme) private var colorScheme
+
+    @Query(
+        filter: #Predicate<Project> { !$0.isArchived },
+        sort: [SortDescriptor(\Project.sortOrder), SortDescriptor(\Project.createdAt)]
+    )
+    private var projects: [Project]
+
+    @Bindable var task: TaskItem
+    let onDeleted: () -> Void
+
+    @State private var editingSession: TimeSession?
+    @State private var isAddingSession = false
+    @State private var showDeleteConfirmation = false
+
+    private var isRunning: Bool {
+        timerEngine.isRunning(task)
+    }
+
+    private var totalTracked: TimeInterval {
+        task.totalDuration(at: isRunning ? timerEngine.currentTime : .now)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                titleAndTimerSection
+
+                metadataSection
+                    .padding(14)
+                    .background(
+                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                            .fill(ZeroInUI.bentoSurface(for: colorScheme))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                    )
+
+                notesSection
+                    .padding(14)
+                    .background(
+                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                            .fill(ZeroInUI.bentoSurface(for: colorScheme))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                    )
+
+                sessionsSection
+                    .padding(14)
+                    .background(
+                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                            .fill(ZeroInUI.bentoSurface(for: colorScheme))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                    )
+
+                Button {
+                    showDeleteConfirmation = true
+                } label: {
+                    Label("Delete Task", systemImage: "trash")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(
+                            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                                .fill(Color.red.opacity(0.10))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                                .strokeBorder(Color.red.opacity(0.25), lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(14)
+        }
+        .sheet(item: $editingSession) { session in
+            SessionEditorSheet(session: session)
+        }
+        .sheet(isPresented: $isAddingSession) {
+            SessionEditorSheet(task: task)
+        }
+        .confirmationDialog(
+            "Delete \"\(task.title)\"?",
+            isPresented: $showDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Task", role: .destructive) {
+                timerEngine.deleteTask(task)
+                onDeleted()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will also delete all recorded time sessions for this task.")
+        }
+    }
+
+    private var titleAndTimerSection: some View {
+        let accentColor = Color(hex: task.project?.colorHex ?? ProjectPalette.defaultHex)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                TextField("Task title", text: $task.title, axis: .vertical)
+                    .font(.system(.title3, design: .rounded).weight(.bold))
+                    .textFieldStyle(.plain)
+                    .onChange(of: task.title) { _, _ in
+                        timerEngine.saveContext()
+                    }
+
+                Button {
+                    onDeleted()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Close inspector (Esc)")
+            }
+
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Total Tracked")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Text(TimeFormatting.formatClock(totalTracked))
+                        .font(.system(.title2, design: .rounded).monospacedDigit().weight(.bold))
+                        .foregroundStyle(isRunning ? accentColor : .primary)
+                }
+
+                Spacer()
+
+                Button {
+                    timerEngine.toggle(task: task)
+                } label: {
+                    Label(
+                        isRunning ? "Pause" : (task.isCompleted ? "Resume" : "Play"),
+                        systemImage: isRunning ? "pause.fill" : "play.fill"
+                    )
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(accentColor))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    timerEngine.toggleCompletion(for: task)
+                } label: {
+                    Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "checkmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(task.isCompleted ? .white : .primary)
+                        .frame(width: 32, height: 30)
+                        .background(
+                            Capsule().fill(
+                                task.isCompleted
+                                    ? Color(hex: "#10B981")
+                                    : Color.primary.opacity(0.08)
+                            )
+                        )
+                        .overlay(
+                            Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+                .help(task.isCompleted ? "Reopen task" : "Mark complete")
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [accentColor.opacity(isRunning ? 0.16 : 0.08), Color.clear],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                    .strokeBorder(isRunning ? accentColor.opacity(0.4) : ZeroInUI.hairlineBorder, lineWidth: 1)
+            )
+        }
+    }
+
+    private var metadataSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Status")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Menu {
+                    ForEach(TaskStatus.allCases) { status in
+                        Button {
+                            timerEngine.moveTask(task, to: status)
+                        } label: {
+                            Label(status.title, systemImage: task.status == status ? "checkmark" : status.symbolName)
+                        }
+                    }
+                } label: {
+                    inspectorMenuPill(task.status.title)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+
+            HStack {
+                Text("Project")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Menu {
+                    Button {
+                        task.project = nil
+                        timerEngine.saveContext()
+                    } label: {
+                        Label("Unassigned", systemImage: task.project == nil ? "checkmark" : "")
+                    }
+                    if !projects.isEmpty {
+                        Divider()
+                        ForEach(projects) { project in
+                            Button {
+                                task.project = project
+                                timerEngine.saveContext()
+                            } label: {
+                                Label(project.name, systemImage: task.project?.id == project.id ? "checkmark" : "")
+                            }
+                        }
+                    }
+                } label: {
+                    inspectorMenuPill(task.project?.name ?? "Unassigned")
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+
+            HStack {
+                Text("Priority")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Menu {
+                    ForEach(TaskPriority.allCases) { level in
+                        Button {
+                            task.priority = level
+                            timerEngine.saveContext()
+                        } label: {
+                            Label(level.label, systemImage: task.priority == level ? "checkmark" : "")
+                        }
+                    }
+                } label: {
+                    inspectorMenuPill(task.priority.label)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+
+            Toggle("Focus Today", isOn: $task.isToday)
+                .onChange(of: task.isToday) { _, _ in
+                    timerEngine.saveContext()
+                }
+
+            HStack {
+                Toggle("Due Date", isOn: hasDueDateBinding)
+                Spacer()
+                if task.dueDate != nil {
+                    DatePicker(
+                        "Due Date",
+                        selection: dueDateValueBinding,
+                        displayedComponents: [.date]
+                    )
+                    .labelsHidden()
+                }
+            }
+        }
+    }
+
+    private var notesSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Notes")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+            TextEditor(text: $task.notes)
+                .font(.callout)
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: 88, maxHeight: 160)
+                .padding(8)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.primary.opacity(0.04))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                )
+                .onChange(of: task.notes) { _, _ in
+                    timerEngine.saveContext()
+                }
+        }
+    }
+
+    private var sessionsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Time Sessions (\(task.sessions.count))")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    isAddingSession = true
+                } label: {
+                    Label("Add", systemImage: "plus")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.primary.opacity(0.07)))
+                        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+
+            if task.sortedSessions.isEmpty {
+                Text("No sessions recorded yet.")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .padding(.vertical, 6)
+            } else {
+                VStack(spacing: 6) {
+                    ForEach(task.sortedSessions) { session in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(session.startTime.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption)
+                                if let end = session.endTime {
+                                    Text("to \(end.formatted(date: .omitted, time: .shortened))")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                } else {
+                                    Text("Running now")
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(Color.accentColor)
+                                }
+                            }
+
+                            Spacer()
+
+                            let duration = session.elapsedDuration(
+                                at: session.isRunning ? timerEngine.currentTime : .now
+                            )
+                            Text(TimeFormatting.formatClock(duration))
+                                .font(.caption.monospacedDigit())
+
+                            if !session.isRunning {
+                                Button {
+                                    editingSession = session
+                                } label: {
+                                    Image(systemName: "pencil")
+                                        .font(.caption)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Edit session")
+
+                                Button {
+                                    timerEngine.deleteSession(session)
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.caption)
+                                        .foregroundStyle(.red)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Delete session")
+                            }
+                        }
+                        .padding(8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(Color.secondary.opacity(0.06))
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private func inspectorMenuPill(_ title: String) -> some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.callout.weight(.medium))
+                .foregroundStyle(.primary)
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(Color.primary.opacity(0.07)))
+        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+    }
+
+    private var statusBinding: Binding<TaskStatus> {
+        Binding(
+            get: { task.status },
+            set: { newStatus in
+                timerEngine.moveTask(task, to: newStatus)
+            }
+        )
+    }
+
+    private var projectBinding: Binding<UUID?> {
+        Binding(
+            get: { task.project?.id },
+            set: { newID in
+                task.project = projects.first(where: { $0.id == newID })
+                timerEngine.saveContext()
+            }
+        )
+    }
+
+    private var priorityBinding: Binding<TaskPriority> {
+        Binding(
+            get: { task.priority },
+            set: { newPriority in
+                task.priority = newPriority
+                timerEngine.saveContext()
+            }
+        )
+    }
+
+    private var hasDueDateBinding: Binding<Bool> {
+        Binding(
+            get: { task.dueDate != nil },
+            set: { enabled in
+                task.dueDate = enabled ? Calendar.current.startOfDay(for: .now) : nil
+                timerEngine.saveContext()
+            }
+        )
+    }
+
+    private var dueDateValueBinding: Binding<Date> {
+        Binding(
+            get: { task.dueDate ?? .now },
+            set: { newDate in
+                task.dueDate = newDate
+                timerEngine.saveContext()
+            }
+        )
+    }
+}

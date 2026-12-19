@@ -1,0 +1,204 @@
+import SwiftData
+import XCTest
+@testable import ZeroIn
+
+@MainActor
+private final class MockNotificationScheduler: MilestoneScheduling {
+    var authorizationRequests = 0
+    var scheduledTitles: [String] = []
+    var scheduledPomodoroTitles: [String] = []
+    var cancelCount = 0
+
+    func requestAuthorizationIfNeeded() {
+        authorizationRequests += 1
+    }
+
+    func scheduleMilestones(for taskTitle: String, sessionID: UUID) {
+        scheduledTitles.append(taskTitle)
+    }
+
+    func schedulePomodoroCompletion(for taskTitle: String, sessionID: UUID, durationMinutes: Int) {
+        scheduledPomodoroTitles.append(taskTitle)
+    }
+
+    func cancelMilestones() {
+        cancelCount += 1
+    }
+}
+
+@MainActor
+final class TimerEngineTests: XCTestCase {
+    private var persistence: PersistenceController!
+    private var notifications: MockNotificationScheduler!
+    private var userDefaults: UserDefaults!
+    private var suiteName: String!
+    private var now: Date!
+    private var engine: TimerEngine!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        persistence = PersistenceController.inMemory()
+        notifications = MockNotificationScheduler()
+        suiteName = "zeroin.tests.\(UUID().uuidString)"
+        userDefaults = UserDefaults(suiteName: suiteName)!
+        now = Date(timeIntervalSince1970: 1_700_000_000)
+        engine = TimerEngine(
+            modelContext: persistence.container.mainContext,
+            notificationService: notifications,
+            userDefaults: userDefaults,
+            dateProvider: { [unowned self] in self.now }
+        )
+    }
+
+    override func tearDown() async throws {
+        engine.pause()
+        userDefaults.removePersistentDomain(forName: suiteName)
+        try await super.tearDown()
+    }
+
+    func testPlayPauseResumeAccumulatesCumulativeTime() {
+        let task = engine.createTask(rawInput: "Build Timer")!
+        engine.play(task: task)
+        XCTAssertTrue(engine.isRunning(task))
+        XCTAssertEqual(notifications.scheduledTitles, ["Build Timer"])
+
+        now = now.addingTimeInterval(300) // +5m
+        engine.pause()
+        XCTAssertFalse(engine.isRunning(task))
+        XCTAssertEqual(task.sessions.count, 1)
+        XCTAssertEqual(task.totalDuration(at: now), 300, accuracy: 0.01)
+        XCTAssertGreaterThanOrEqual(notifications.cancelCount, 1)
+
+        now = now.addingTimeInterval(120) // idle 2m
+        engine.play(task: task)
+        now = now.addingTimeInterval(600) // +10m
+        engine.pause()
+
+        XCTAssertEqual(task.sessions.count, 2)
+        XCTAssertEqual(task.totalDuration(at: now), 900, accuracy: 0.01)
+    }
+
+    func testSwitchingTasksAutoPausesPreviousTask() {
+        let taskA = engine.createTask(rawInput: "Task A")!
+        let taskB = engine.createTask(rawInput: "Task B")!
+
+        engine.play(task: taskA)
+        now = now.addingTimeInterval(180)
+        engine.play(task: taskB)
+
+        XCTAssertFalse(engine.isRunning(taskA))
+        XCTAssertTrue(engine.isRunning(taskB))
+        XCTAssertEqual(taskA.totalDuration(at: now), 180, accuracy: 0.01)
+        XCTAssertNil(taskA.activeSession)
+        XCTAssertNotNil(taskB.activeSession)
+    }
+
+    func testCompletingActiveTaskAutoPausesTimer() {
+        let task = engine.createTask(rawInput: "Ship MVP")!
+        engine.play(task: task)
+        now = now.addingTimeInterval(420)
+
+        engine.toggleCompletion(for: task)
+
+        XCTAssertTrue(task.isCompleted)
+        XCTAssertEqual(task.completedAt, now)
+        XCTAssertFalse(engine.isRunning(task))
+        XCTAssertNil(engine.activeTask)
+        XCTAssertEqual(task.totalDuration(at: now), 420, accuracy: 0.01)
+    }
+
+    func testQuickAddAutoCreatesAndMatchesExistingProjectCaseInsensitively() throws {
+        let first = try XCTUnwrap(engine.createTask(rawInput: "Setup repo #ZeroIn"))
+        let createdProject = try XCTUnwrap(first.project)
+        XCTAssertEqual(createdProject.name, "ZeroIn")
+
+        let second = try XCTUnwrap(engine.createTask(rawInput: "Add tests #zeroin", startImmediately: true))
+        XCTAssertEqual(second.project?.id, createdProject.id)
+        XCTAssertTrue(engine.isRunning(second))
+
+        let projects = try persistence.container.mainContext.fetch(FetchDescriptor<Project>())
+        XCTAssertEqual(projects.count, 1)
+    }
+
+    func testOrphanSessionRecoveryClosesOpenSessionAtHeartbeat() throws {
+        let context = persistence.container.mainContext
+        let task = TaskItem(title: "Interrupted")
+        let start = now!
+        let orphanSession = TimeSession(startTime: start, endTime: nil, task: task)
+        context.insert(task)
+        context.insert(orphanSession)
+        try context.save()
+
+        let heartbeat = start.addingTimeInterval(240)
+        userDefaults.set(orphanSession.id.uuidString, forKey: "zeroin.heartbeat.sessionID")
+        userDefaults.set(heartbeat.timeIntervalSince1970, forKey: "zeroin.heartbeat.timestamp")
+
+        engine.recoverOrphanSessionsIfNeeded()
+
+        XCTAssertFalse(orphanSession.isRunning)
+        XCTAssertEqual(orphanSession.duration, 240, accuracy: 0.01)
+    }
+
+    func testEditAndDeleteSessionsUpdatesTaskTotal() {
+        let task = engine.createTask(rawInput: "Refactor")!
+        let s1 = engine.addManualSession(to: task, startTime: now, endTime: now.addingTimeInterval(600))
+        XCTAssertEqual(task.totalDuration(), 600, accuracy: 0.01)
+
+        engine.updateSession(s1, startTime: now, endTime: now.addingTimeInterval(1200))
+        XCTAssertEqual(task.totalDuration(), 1200, accuracy: 0.01)
+
+        engine.deleteSession(s1)
+        XCTAssertEqual(task.totalDuration(), 0, accuracy: 0.01)
+    }
+
+    func testKanbanStatusTransitionsOnPlayCompleteAndMove() throws {
+        let task1 = try XCTUnwrap(engine.createTask(rawInput: "Design Kanban UI"))
+        let task2 = try XCTUnwrap(engine.createTask(rawInput: "Polish Menu Bar"))
+
+        XCTAssertEqual(task1.status, .todo)
+
+        // Starting a timer automatically moves card from To Do -> In Progress
+        engine.play(task: task1)
+        XCTAssertEqual(task1.status, .inProgress)
+
+        // Pausing moves the card back to To Do
+        now = now.addingTimeInterval(60)
+        engine.pause()
+        XCTAssertEqual(task1.status, .todo)
+
+        // Playing again moves it to In Progress, and dragging/completing to Done keeps it Done
+        engine.play(task: task1)
+        XCTAssertEqual(task1.status, .inProgress)
+
+        now = now.addingTimeInterval(60)
+        engine.moveTask(task1, to: .done)
+        XCTAssertEqual(task1.status, .done)
+        XCTAssertTrue(task1.isCompleted)
+        XCTAssertFalse(engine.isRunning(task1))
+        XCTAssertEqual(task1.totalDuration(at: now), 120, accuracy: 0.01)
+
+        // Reordering within In Progress updates sortOrder
+        engine.moveTask(task2, to: .inProgress, insertAt: 0, within: [task2])
+        XCTAssertEqual(task2.status, .inProgress)
+        XCTAssertEqual(task2.sortOrder, 0)
+    }
+
+    func testPomodoroCountdownAndToggleLastTask() throws {
+        engine.focusMode = .pomodoro
+        engine.pomodoroMinutes = 25
+
+        let task = try XCTUnwrap(engine.createTask(rawInput: "Deep Work"))
+        engine.play(task: task)
+        XCTAssertEqual(notifications.scheduledPomodoroTitles, ["Deep Work"])
+        XCTAssertEqual(engine.pomodoroRemaining, 1500, accuracy: 0.01)
+
+        now = now.addingTimeInterval(300) // +5m
+        // Note: activeSessionElapsed uses currentTime; simulate tick by pausing/checking or dateProvider
+        engine.pause()
+        XCTAssertEqual(task.totalDuration(at: now), 300, accuracy: 0.01)
+
+        // Toggle active or last task resumes Deep Work
+        engine.toggleActiveOrLastTask()
+        XCTAssertTrue(engine.isRunning(task))
+    }
+}

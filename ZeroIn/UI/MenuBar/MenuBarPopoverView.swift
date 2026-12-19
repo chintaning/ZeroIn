@@ -1,0 +1,673 @@
+import SwiftData
+import SwiftUI
+
+enum MenuBarTaskFilter: String, CaseIterable, Identifiable {
+    case today = "Today"
+    case all = "All"
+    case inProgress = "In Progress"
+
+    var id: String { rawValue }
+}
+
+struct MenuBarPopoverView: View {
+    @Environment(TimerEngine.self) private var timerEngine
+    @Environment(ThemeManager.self) private var themeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    @Query(
+        filter: #Predicate<TaskItem> { !$0.isCompleted },
+        sort: [SortDescriptor(\TaskItem.sortOrder), SortDescriptor(\TaskItem.createdAt)]
+    )
+    private var incompleteTasks: [TaskItem]
+
+    @Query(
+        filter: #Predicate<Project> { !$0.isArchived },
+        sort: [SortDescriptor(\Project.sortOrder), SortDescriptor(\Project.createdAt)]
+    )
+    private var projects: [Project]
+
+    @Query(sort: [SortDescriptor(\TimeSession.startTime, order: .reverse)])
+    private var allSessions: [TimeSession]
+
+    let openMainWindow: () -> Void
+    var arrowOffsetFromCenter: CGFloat = 0
+
+    @State private var quickAddText = ""
+    @State private var selectedFilter: MenuBarTaskFilter = .today
+    @State private var selectedProjectID: UUID? = nil
+    @State private var filterUnassignedOnly = false
+    @State private var pulseAnimation = false
+    @FocusState private var isQuickAddFocused: Bool
+
+    private var todayTrackedDuration: TimeInterval {
+        let startOfToday = Calendar.current.startOfDay(for: .now)
+        let now = timerEngine.currentTime
+        return allSessions
+            .filter { $0.startTime >= startOfToday }
+            .reduce(0) { $0 + $1.elapsedDuration(at: $1.isRunning ? now : .now) }
+    }
+
+    private var filteredTasks: [TaskItem] {
+        let byTab: [TaskItem]
+        switch selectedFilter {
+        case .today:
+            byTab = incompleteTasks.filter { $0.isIncludedInToday }
+        case .all:
+            byTab = incompleteTasks
+        case .inProgress:
+            byTab = incompleteTasks.filter { $0.status == .inProgress || timerEngine.isRunning($0) }
+        }
+
+        if filterUnassignedOnly {
+            return byTab.filter { $0.project == nil }
+        }
+        if let selectedProjectID {
+            return byTab.filter { $0.project?.id == selectedProjectID }
+        }
+        return byTab
+    }
+
+    private var orderedTasksForDisplay: [TaskItem] {
+        filteredTasks.sorted { lhs, rhs in
+            let lRunning = timerEngine.isRunning(lhs)
+            let rRunning = timerEngine.isRunning(rhs)
+            if lRunning != rRunning { return lRunning }
+            if lhs.status != rhs.status { return lhs.status.rawValue > rhs.status.rawValue }
+            if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
+            return lhs.createdAt < rhs.createdAt
+        }
+    }
+
+    private var activeProjectTagQuery: String? {
+        guard let hashIndex = quickAddText.lastIndex(of: "#") else { return nil }
+        let afterHash = quickAddText[quickAddText.index(after: hashIndex)...]
+        guard !afterHash.contains(" ") else { return nil }
+        return String(afterHash)
+    }
+
+    private var matchingProjectsForTag: [Project] {
+        guard let query = activeProjectTagQuery else { return [] }
+        if query.isEmpty {
+            return Array(projects.prefix(5))
+        }
+        return Array(projects.filter { $0.name.localizedCaseInsensitiveContains(query) }.prefix(5))
+    }
+
+    private var selectedProjectLabel: String {
+        if filterUnassignedOnly { return "Unassigned" }
+        if let id = selectedProjectID,
+           let project = projects.first(where: { $0.id == id }) {
+            return project.name
+        }
+        return "All Projects"
+    }
+
+    private let trayCornerRadius: CGFloat = 16
+    private let arrowHeight: CGFloat = 9
+    private let arrowWidth: CGFloat = 20
+
+    var body: some View {
+        let trayShape = MenuBarTrayShape(
+            cornerRadius: trayCornerRadius,
+            arrowHeight: arrowHeight,
+            arrowWidth: arrowWidth,
+            arrowOffsetFromCenter: arrowOffsetFromCenter
+        )
+
+        VStack(spacing: 0) {
+            Color.clear.frame(height: arrowHeight)
+
+            topHeaderSection
+                .padding(.horizontal, 14)
+                .padding(.top, 12)
+                .padding(.bottom, 10)
+
+            quickAddBar
+                .padding(.horizontal, 14)
+                .padding(.bottom, 10)
+
+            filterStrip
+                .padding(.horizontal, 14)
+                .padding(.bottom, 8)
+
+            Divider()
+                .opacity(0.45)
+
+            if orderedTasksForDisplay.isEmpty {
+                emptyStateView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(orderedTasksForDisplay) { task in
+                            MenuBarTaskRow(task: task)
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .frame(width: 360, height: 460)
+        .padding(.bottom, 6)
+        .background(AmbientBoardBackground(gradientEndRadius: 220, bottomOpacityScale: 0.72))
+        .clipShape(trayShape)
+        .overlay(
+            trayShape
+                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+        )
+        .preferredColorScheme(themeManager.appearanceMode.colorScheme)
+        .tint(themeManager.accentColor)
+        .onAppear {
+            isQuickAddFocused = true
+        }
+    }
+
+    @ViewBuilder
+    private var topHeaderSection: some View {
+        if let activeTask = timerEngine.activeTask {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        ZStack {
+                            Circle()
+                                .fill(.white.opacity(0.45))
+                                .frame(width: 12, height: 12)
+                                .scaleEffect(pulseAnimation ? 1.45 : 0.85)
+                                .opacity(pulseAnimation ? 0.0 : 0.9)
+                                .animation(.easeOut(duration: 1.3).repeatForever(autoreverses: false), value: pulseAnimation)
+                            Circle()
+                                .fill(.white)
+                                .frame(width: 7, height: 7)
+                        }
+                        .onAppear { pulseAnimation = true }
+
+                        Text(activeTask.project?.name.uppercased() ?? "FOCUSING")
+                            .font(.caption2.weight(.bold))
+                            .tracking(0.8)
+                            .foregroundStyle(.white.opacity(0.88))
+                            .lineLimit(1)
+                    }
+
+                    Text(activeTask.title)
+                        .font(.system(.callout, design: .rounded).weight(.semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+
+                    Text(timerEngine.focusMode == .pomodoro
+                         ? "Pomodoro · Total \(TimeFormatting.formatClock(timerEngine.activeTaskCumulativeElapsed))"
+                         : "Session \(TimeFormatting.formatClock(timerEngine.activeSessionElapsed))")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.8))
+                }
+
+                Spacer(minLength: 8)
+
+                VStack(alignment: .trailing, spacing: 6) {
+                    Text(TimeFormatting.formatClock(
+                        timerEngine.focusMode == .pomodoro
+                            ? timerEngine.pomodoroRemaining
+                            : timerEngine.activeTaskCumulativeElapsed
+                    ))
+                        .font(.system(size: 23, weight: .light, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.white)
+
+                    HStack(spacing: 6) {
+                        Button {
+                            timerEngine.pause()
+                        } label: {
+                            Image(systemName: "pause.fill")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 26, height: 24)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .fill(.white.opacity(0.22))
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .help("Pause timer")
+
+                        Button {
+                            timerEngine.toggleCompletion(for: activeTask)
+                        } label: {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(themeManager.accentColor)
+                                .frame(width: 26, height: 24)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .fill(.white)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .help("Complete task")
+                    }
+                }
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                    .fill(themeManager.accentHeroGradient)
+            )
+        } else {
+            HStack(spacing: 8) {
+                Text("Tasks")
+                    .font(.system(.headline, design: .rounded).weight(.bold))
+
+                if todayTrackedDuration > 0 || timerEngine.dailyGoalMinutes > 0 {
+                    let goalSeconds = TimeInterval(timerEngine.dailyGoalMinutes * 60)
+                    let goalText = timerEngine.dailyGoalMinutes > 0
+                        ? "· \(TimeFormatting.formatCompact(todayTrackedDuration)) / \(TimeFormatting.formatCompact(goalSeconds))"
+                        : "· \(TimeFormatting.formatCompact(todayTrackedDuration)) today"
+                    Text(goalText)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Button {
+                    timerEngine.focusMode = (timerEngine.focusMode == .stopwatch) ? .pomodoro : .stopwatch
+                } label: {
+                    Image(systemName: timerEngine.focusMode.symbolName)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(timerEngine.focusMode == .pomodoro ? themeManager.accentColor : .secondary)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(Color.primary.opacity(0.06)))
+                }
+                .buttonStyle(.plain)
+                .help("Focus Mode: \(timerEngine.focusMode.label) (click to switch)")
+
+                Button {
+                    openMainWindow()
+                } label: {
+                    Image(systemName: "macwindow")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Open ZeroIn Board (⌘0)")
+            }
+        }
+    }
+
+    private var quickAddBar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: "plus")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.tertiary)
+
+                TextField("New task (#Project @ddmm)...", text: $quickAddText)
+                    .textFieldStyle(.plain)
+                    .font(.callout)
+                    .focused($isQuickAddFocused)
+                    .onSubmit {
+                        submitQuickAdd(startImmediately: false)
+                    }
+                    .onKeyPress(.return) {
+                        if NSApp.currentEvent?.modifierFlags.contains(.command) == true {
+                            submitQuickAdd(startImmediately: true)
+                            return .handled
+                        }
+                        return .ignored
+                    }
+
+                if !quickAddText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button {
+                        submitQuickAdd(startImmediately: false)
+                    } label: {
+                        Text("↵")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(RoundedRectangle(cornerRadius: 5).fill(themeManager.accentColor))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Return: Add · ⌘Return: Add & Start")
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.primary.opacity(0.05))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(isQuickAddFocused ? Color.accentColor.opacity(0.5) : Color.primary.opacity(0.08), lineWidth: 1)
+            )
+
+            if !matchingProjectsForTag.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(matchingProjectsForTag) { project in
+                            Button {
+                                applyProjectTagSuggestion(project.name)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Circle()
+                                        .fill(Color(hex: project.colorHex))
+                                        .frame(width: 6, height: 6)
+                                    Text("#\(project.name)")
+                                        .font(.caption2.weight(.medium))
+                                }
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(Capsule().fill(Color(hex: project.colorHex).opacity(0.14)))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var filterStrip: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 2) {
+                ForEach(MenuBarTaskFilter.allCases) { tab in
+                    let isSelected = selectedFilter == tab
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.14)) {
+                            selectedFilter = tab
+                        }
+                    } label: {
+                        Text(tab.rawValue)
+                            .font(.caption.weight(isSelected ? .semibold : .medium))
+                            .foregroundStyle(isSelected ? .primary : .secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(isSelected ? Color.primary.opacity(0.09) : Color.clear)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Spacer()
+
+            if !projects.isEmpty {
+                Menu {
+                    Button {
+                        selectedProjectID = nil
+                        filterUnassignedOnly = false
+                    } label: {
+                        Label("All Projects", systemImage: selectedProjectID == nil && !filterUnassignedOnly ? "checkmark" : "")
+                    }
+
+                    Button {
+                        selectedProjectID = nil
+                        filterUnassignedOnly = true
+                    } label: {
+                        Label("Unassigned", systemImage: filterUnassignedOnly ? "checkmark" : "")
+                    }
+
+                    Divider()
+
+                    ForEach(projects) { project in
+                        Button {
+                            filterUnassignedOnly = false
+                            selectedProjectID = project.id
+                        } label: {
+                            Label(project.name, systemImage: selectedProjectID == project.id && !filterUnassignedOnly ? "checkmark" : "")
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        if let id = selectedProjectID,
+                           let project = projects.first(where: { $0.id == id }),
+                           !filterUnassignedOnly {
+                            Circle()
+                                .fill(Color(hex: project.colorHex))
+                                .frame(width: 6, height: 6)
+                        }
+                        Text(selectedProjectLabel)
+                            .font(.caption)
+                            .lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 8))
+                    }
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Color.primary.opacity(0.05))
+                    )
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+        }
+    }
+
+    private var emptyStateView: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "checkmark.circle")
+                .font(.system(size: 22))
+                .foregroundStyle(.tertiary)
+            Text(selectedFilter == .inProgress ? "Nothing in progress" : "No tasks here")
+                .font(.callout.weight(.medium))
+                .foregroundStyle(.secondary)
+            Text("Add one above or switch filters.")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+    }
+
+    private func submitQuickAdd(startImmediately: Bool = false) {
+        let defaultProject = projects.first(where: { $0.id == selectedProjectID })
+        guard timerEngine.createTask(
+            rawInput: quickAddText,
+            defaultProject: defaultProject,
+            markToday: selectedFilter == .today || true,
+            status: startImmediately ? .inProgress : .todo,
+            startImmediately: startImmediately
+        ) != nil else { return }
+        quickAddText = ""
+    }
+
+    private func applyProjectTagSuggestion(_ name: String) {
+        guard let hashIndex = quickAddText.lastIndex(of: "#") else { return }
+        let prefix = String(quickAddText[..<hashIndex])
+        let formattedTag = name.contains(" ") ? "#\"\(name)\" " : "#\(name) "
+        quickAddText = prefix + formattedTag
+    }
+}
+
+private struct MenuBarTaskRow: View {
+    @Environment(TimerEngine.self) private var timerEngine
+
+    let task: TaskItem
+    @State private var isHovered = false
+
+    private var isRunning: Bool {
+        timerEngine.isRunning(task)
+    }
+
+    private var trackedTime: TimeInterval {
+        task.totalDuration(at: isRunning ? timerEngine.currentTime : .now)
+    }
+
+    private var accentColor: Color {
+        if let project = task.project {
+            return Color(hex: project.colorHex)
+        }
+        return .accentColor
+    }
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Button {
+                timerEngine.toggleCompletion(for: task)
+            } label: {
+                Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 15))
+                    .foregroundStyle(task.isCompleted ? accentColor : (isHovered ? .primary : .secondary))
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(task.title)
+                    .font(.callout.weight(isRunning ? .semibold : .regular))
+                    .lineLimit(1)
+
+                if task.project != nil || task.status == .inProgress || task.isToday || task.dueDate != nil {
+                    HStack(spacing: 6) {
+                        if let project = task.project {
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(Color(hex: project.colorHex))
+                                    .frame(width: 5.5, height: 5.5)
+                                Text(project.name)
+                                    .lineLimit(1)
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        }
+
+                        if task.status == .inProgress && !isRunning {
+                            Text("In Progress")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(ZeroInUI.columnAccent(for: .inProgress))
+                        }
+
+                        if let dueDate = task.dueDate {
+                            HStack(spacing: 2) {
+                                Image(systemName: "calendar")
+                                    .font(.system(size: 8))
+                                Text(dueDate.formatted(.dateTime.day().month(.abbreviated)))
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(dueDate < Calendar.current.startOfDay(for: .now) ? .red : .secondary)
+                        }
+
+                        if task.isToday {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 8))
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                }
+            }
+
+            Spacer(minLength: 6)
+
+            if trackedTime > 0 || isRunning {
+                Text(isRunning ? TimeFormatting.formatClock(trackedTime) : TimeFormatting.formatCompact(trackedTime))
+                    .font(.caption2.monospacedDigit().weight(isRunning ? .semibold : .regular))
+                    .foregroundStyle(isRunning ? accentColor : .secondary)
+            }
+
+            Button {
+                timerEngine.toggle(task: task)
+            } label: {
+                Image(systemName: isRunning ? "pause.fill" : "play.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(isRunning ? .white : (isHovered ? .white : .secondary))
+                    .frame(width: 24, height: 24)
+                    .background(
+                        Circle()
+                            .fill(isRunning ? accentColor : (isHovered ? accentColor : Color.primary.opacity(0.06)))
+                    )
+            }
+            .buttonStyle(.plain)
+            .opacity(isRunning || isHovered ? 1.0 : 0.65)
+            .help(isRunning ? "Pause timer" : "Start timer")
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(isRunning ? accentColor.opacity(0.10) : (isHovered ? Color.primary.opacity(0.06) : Color.clear))
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.1)) {
+                isHovered = hovering
+            }
+        }
+    }
+}
+
+private struct MenuBarTrayShape: InsettableShape {
+    let cornerRadius: CGFloat
+    let arrowHeight: CGFloat
+    let arrowWidth: CGFloat
+    let arrowOffsetFromCenter: CGFloat
+    var insetAmount: CGFloat = 0
+
+    func inset(by amount: CGFloat) -> some InsettableShape {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        let top = r.minY + arrowHeight
+        let cr = max(4, min(cornerRadius - insetAmount, min(r.width, r.height - arrowHeight) / 2))
+
+        let clampedArrowCenter = max(
+            r.minX + cr + arrowWidth / 2 + 4,
+            min(r.midX + arrowOffsetFromCenter, r.maxX - cr - arrowWidth / 2 - 4)
+        )
+        let arrowLeft = clampedArrowCenter - arrowWidth / 2
+        let arrowRight = clampedArrowCenter + arrowWidth / 2
+
+        var path = Path()
+        path.move(to: CGPoint(x: r.minX + cr, y: top))
+        path.addLine(to: CGPoint(x: arrowLeft, y: top))
+        path.addQuadCurve(
+            to: CGPoint(x: clampedArrowCenter, y: r.minY + 1),
+            control: CGPoint(x: arrowLeft + arrowWidth * 0.25, y: top)
+        )
+        path.addQuadCurve(
+            to: CGPoint(x: arrowRight, y: top),
+            control: CGPoint(x: arrowRight - arrowWidth * 0.25, y: top)
+        )
+        path.addLine(to: CGPoint(x: r.maxX - cr, y: top))
+        path.addArc(
+            center: CGPoint(x: r.maxX - cr, y: top + cr),
+            radius: cr,
+            startAngle: .degrees(-90),
+            endAngle: .degrees(0),
+            clockwise: false
+        )
+        path.addLine(to: CGPoint(x: r.maxX, y: r.maxY - cr))
+        path.addArc(
+            center: CGPoint(x: r.maxX - cr, y: r.maxY - cr),
+            radius: cr,
+            startAngle: .degrees(0),
+            endAngle: .degrees(90),
+            clockwise: false
+        )
+        path.addLine(to: CGPoint(x: r.minX + cr, y: r.maxY))
+        path.addArc(
+            center: CGPoint(x: r.minX + cr, y: r.maxY - cr),
+            radius: cr,
+            startAngle: .degrees(90),
+            endAngle: .degrees(180),
+            clockwise: false
+        )
+        path.addLine(to: CGPoint(x: r.minX, y: top + cr))
+        path.addArc(
+            center: CGPoint(x: r.minX + cr, y: top + cr),
+            radius: cr,
+            startAngle: .degrees(180),
+            endAngle: .degrees(270),
+            clockwise: false
+        )
+        path.closeSubpath()
+        return path
+    }
+}
