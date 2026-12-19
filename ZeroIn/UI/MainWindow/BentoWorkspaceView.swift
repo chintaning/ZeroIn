@@ -374,7 +374,7 @@ struct BentoWorkspaceView: View {
         .frame(minHeight: 168)
         .background(
             RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .fill(ZeroInUI.bentoSurface(for: colorScheme))
+                .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.28) : Color.white.opacity(0.32))
         )
         .overlay(
             RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
@@ -697,7 +697,7 @@ private struct ProjectBentoTile: View {
         .frame(minHeight: 168, alignment: .top)
         .background(
             RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .fill(ZeroInUI.bentoSurface(for: colorScheme))
+                .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.28) : Color.white.opacity(0.32))
         )
         .overlay(
             RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)

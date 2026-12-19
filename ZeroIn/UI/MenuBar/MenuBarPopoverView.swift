@@ -832,7 +832,7 @@ private struct MenuBarBentoTile: View {
         .padding(10)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(ZeroInUI.bentoSurface(for: colorScheme))
+                .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.28) : Color.white.opacity(0.32))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
