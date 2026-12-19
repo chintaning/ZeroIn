@@ -162,6 +162,8 @@ struct BentoWorkspaceView: View {
                     .frame(width: 26, height: 26)
                 Text("ZeroIn")
                     .font(.system(.title3, design: .rounded).weight(.bold))
+                    .lineLimit(1)
+                    .fixedSize()
             }
 
             // Tab Switcher Pill
@@ -180,6 +182,8 @@ struct BentoWorkspaceView: View {
                     } label: {
                         Text(tab.rawValue)
                             .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                            .fixedSize()
                             .foregroundStyle(isSelected ? selectedFG : .secondary)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
@@ -256,6 +260,7 @@ struct BentoWorkspaceView: View {
                 .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
                 .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
                 .contentShape(Capsule())
+                .fixedSize()
             }
             .buttonStyle(.plain)
 
@@ -276,6 +281,7 @@ struct BentoWorkspaceView: View {
                 .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1))
                 .shadow(color: themeManager.accentColor.opacity(0.25), radius: 6, y: 2)
                 .contentShape(Capsule())
+                .fixedSize()
             }
             .buttonStyle(.plain)
         }

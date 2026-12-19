@@ -144,6 +144,7 @@ struct MainWindowView: View {
             timerEngine.toggle(task: selectedTask)
             return .handled
         }
+        .frame(minWidth: 860, minHeight: 560)
         .confirmationDialog(
             "Delete Project \"\(projectToDelete?.name ?? "")\"?",
             isPresented: Binding(
