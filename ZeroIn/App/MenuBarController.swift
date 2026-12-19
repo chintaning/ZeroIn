@@ -123,16 +123,18 @@ final class MenuBarController: NSObject {
     private func updateStatusButtonAppearance() {
         guard let button = statusItem.button else { return }
 
-        if let labelText = timerEngine.menuBarLabelText {
-            button.image = nil
-            let font = NSFont.monospacedDigitSystemFont(
-                ofSize: NSFont.systemFontSize(for: .regular),
-                weight: .medium
+        if let activeTask = timerEngine.activeTask {
+            let elapsed = timerEngine.focusMode == .pomodoro
+                ? timerEngine.pomodoroRemaining
+                : timerEngine.activeTaskCumulativeElapsed
+            let timeText = TimeFormatting.formatClock(elapsed)
+            let pillImage = renderMenuBarPillImage(
+                title: activeTask.title,
+                timeText: timeText,
+                accentColor: NSColor(themeManager.accentColor)
             )
-            button.attributedTitle = NSAttributedString(
-                string: labelText,
-                attributes: [.font: font]
-            )
+            button.attributedTitle = NSAttributedString(string: "")
+            button.image = pillImage
         } else {
             button.attributedTitle = NSAttributedString(string: "")
             let image = NSImage(named: "MenuBarIcon")
@@ -141,6 +143,86 @@ final class MenuBarController: NSObject {
             image?.size = NSSize(width: 18, height: 18)
             button.image = image
         }
+    }
+
+    private func renderMenuBarPillImage(title: String, timeText: String, accentColor: NSColor) -> NSImage {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let displayTitle = trimmed.isEmpty ? "Focusing" : trimmed
+
+        let titleFont = NSFont.systemFont(ofSize: 11.5, weight: .semibold)
+        let timeFont = NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .bold)
+
+        let titleAttributes: [NSAttributedString.Key: Any] = [
+            .font: titleFont,
+            .foregroundColor: NSColor.white
+        ]
+        let timeAttributes: [NSAttributedString.Key: Any] = [
+            .font: timeFont,
+            .foregroundColor: NSColor.white.withAlphaComponent(0.92)
+        ]
+
+        let maxTitleWidth: CGFloat = 120
+        let rawTitleWidth = (displayTitle as NSString).size(withAttributes: titleAttributes).width
+        let titleWidth = min(maxTitleWidth, ceil(rawTitleWidth))
+        let timeWidth = ceil((timeText as NSString).size(withAttributes: timeAttributes).width)
+
+        let horizontalPadding: CGFloat = 9
+        let dotSize: CGFloat = 6
+        let dotSpacing: CGFloat = 6
+        let separatorSpacing: CGFloat = 7
+        let height: CGFloat = 20
+        let totalWidth = horizontalPadding * 2 + dotSize + dotSpacing + titleWidth + separatorSpacing + timeWidth
+
+        let size = NSSize(width: totalWidth, height: height)
+        let image = NSImage(size: size, flipped: false) { rect in
+            let pillPath = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: height / 2, yRadius: height / 2)
+            let gradient = NSGradient(
+                starting: accentColor,
+                ending: accentColor.blended(withFraction: 0.22, of: .white) ?? accentColor
+            )
+            gradient?.draw(in: pillPath, angle: 0)
+
+            NSColor.white.withAlphaComponent(0.22).setStroke()
+            pillPath.lineWidth = 0.75
+            pillPath.stroke()
+
+            // Pulsing-style solid white dot
+            let dotY = (height - dotSize) / 2
+            let dotRect = NSRect(x: horizontalPadding, y: dotY, width: dotSize, height: dotSize)
+            NSColor.white.setFill()
+            NSBezierPath(ovalIn: dotRect).fill()
+
+            // Task title (truncated if needed)
+            let paragraphStyle = NSMutableParagraphStyle()
+            paragraphStyle.lineBreakMode = .byTruncatingTail
+            var truncatedTitleAttrs = titleAttributes
+            truncatedTitleAttrs[.paragraphStyle] = paragraphStyle
+
+            let titleHeight = titleFont.ascender - titleFont.descender
+            let titleY = (height - titleHeight) / 2 - 0.5
+            let titleRect = NSRect(
+                x: horizontalPadding + dotSize + dotSpacing,
+                y: titleY,
+                width: titleWidth,
+                height: titleHeight + 2
+            )
+            (displayTitle as NSString).draw(in: titleRect, withAttributes: truncatedTitleAttrs)
+
+            // Time text
+            let timeHeight = timeFont.ascender - timeFont.descender
+            let timeY = (height - timeHeight) / 2 - 0.5
+            let timeRect = NSRect(
+                x: horizontalPadding + dotSize + dotSpacing + titleWidth + separatorSpacing,
+                y: timeY,
+                width: timeWidth,
+                height: timeHeight + 2
+            )
+            (timeText as NSString).draw(in: timeRect, withAttributes: timeAttributes)
+
+            return true
+        }
+        image.isTemplate = false
+        return image
     }
 
     @objc private func handleStatusItemClick(_ sender: NSStatusBarButton) {
