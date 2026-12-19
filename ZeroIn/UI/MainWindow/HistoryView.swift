@@ -39,6 +39,7 @@ struct HistoryView: View {
     @Query(sort: [SortDescriptor(\Project.sortOrder), SortDescriptor(\Project.createdAt)])
     private var projects: [Project]
 
+    var showSidebarToggle: Bool = true
     var onToggleSidebar: () -> Void = {}
 
     @State private var viewMode: HistoryViewMode = .sessions
@@ -212,16 +213,18 @@ struct HistoryView: View {
 
     private var customTopBar: some View {
         HStack(spacing: 12) {
-            Button(action: onToggleSidebar) {
-                Image(systemName: "sidebar.left")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .frame(width: 32, height: 32)
-                    .background(Circle().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                    .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            if showSidebarToggle {
+                Button(action: onToggleSidebar) {
+                    Image(systemName: "sidebar.left")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .help("Toggle Sidebar")
             }
-            .buttonStyle(.plain)
-            .help("Toggle Sidebar")
 
             Text("History & Time Log")
                 .font(.system(.title2, design: .rounded).weight(.bold))

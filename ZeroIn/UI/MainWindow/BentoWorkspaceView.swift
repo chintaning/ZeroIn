@@ -120,7 +120,7 @@ struct BentoWorkspaceView: View {
 
                 Group {
                     if activeTab == .history {
-                        HistoryView(onToggleSidebar: {})
+                        HistoryView(showSidebarToggle: false)
                             .transition(.opacity)
                     } else if let project = expandedProject {
                         expandedProjectDetail(project: project, tasks: tasks(for: project))
