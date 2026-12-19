@@ -40,7 +40,7 @@ enum ZeroInUI {
     static func columnAccent(for status: TaskStatus) -> Color {
         switch status {
         case .todo:
-            return Color(hex: "#9B82F7") // Purple
+            return Color(hex: "#4E2BCD") // Purple
         case .inProgress:
             return Color(hex: "#0EA5E9") // Sky Blue
         case .done:
