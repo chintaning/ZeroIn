@@ -78,6 +78,21 @@ struct MenuBarPopoverView: View {
         }
     }
 
+    private var bentoGroups: [(key: String, project: Project?, title: String, tasks: [TaskItem])] {
+        var groups: [(key: String, project: Project?, title: String, tasks: [TaskItem])] = []
+        for project in projects {
+            let matches = orderedTasksForDisplay.filter { $0.project?.id == project.id }
+            if !matches.isEmpty {
+                groups.append((key: project.id.uuidString, project: project, title: project.name, tasks: matches))
+            }
+        }
+        let unassigned = orderedTasksForDisplay.filter { $0.project == nil }
+        if !unassigned.isEmpty {
+            groups.append((key: "unassigned", project: nil, title: "Unassigned", tasks: unassigned))
+        }
+        return groups
+    }
+
     private var activeProjectTagQuery: String? {
         guard let hashIndex = quickAddText.lastIndex(of: "#") else { return nil }
         let afterHash = quickAddText[quickAddText.index(after: hashIndex)...]
@@ -139,16 +154,67 @@ struct MenuBarPopoverView: View {
                 emptyStateView
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .transition(.opacity)
+            } else if selectedProjectID != nil || filterUnassignedOnly {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button {
+                            withAnimation(.snappy(duration: 0.2)) {
+                                selectedProjectID = nil
+                                filterUnassignedOnly = false
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "chevron.left")
+                                    .font(.caption2.weight(.bold))
+                                Text("All Project Tiles")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Color.primary.opacity(0.06)))
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 4)
+
+                        LazyVStack(spacing: 2) {
+                            ForEach(orderedTasksForDisplay) { task in
+                                MenuBarTaskRow(task: task)
+                            }
+                        }
+                        .animation(.snappy(duration: 0.2), value: orderedTasksForDisplay.map(\.id))
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .transition(.opacity)
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 2) {
-                        ForEach(orderedTasksForDisplay) { task in
-                            MenuBarTaskRow(task: task)
+                    LazyVStack(spacing: 10) {
+                        ForEach(bentoGroups, id: \.key) { group in
+                            MenuBarBentoTile(
+                                project: group.project,
+                                title: group.title,
+                                tasks: group.tasks,
+                                onExpand: {
+                                    withAnimation(.snappy(duration: 0.2)) {
+                                        if let project = group.project {
+                                            filterUnassignedOnly = false
+                                            selectedProjectID = project.id
+                                        } else {
+                                            selectedProjectID = nil
+                                            filterUnassignedOnly = true
+                                        }
+                                    }
+                                }
+                            )
                         }
                     }
                     .animation(.snappy(duration: 0.2), value: orderedTasksForDisplay.map(\.id))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .transition(.opacity)
@@ -686,5 +752,91 @@ private struct MenuBarTrayShape: InsettableShape {
         )
         path.closeSubpath()
         return path
+    }
+}
+
+private struct MenuBarBentoTile: View {
+    @Environment(TimerEngine.self) private var timerEngine
+    @Environment(ThemeManager.self) private var themeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    let project: Project?
+    let title: String
+    let tasks: [TaskItem]
+    let onExpand: () -> Void
+
+    private var accentColor: Color {
+        project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+    }
+
+    private var totalDuration: TimeInterval {
+        let now = timerEngine.currentTime
+        return tasks.reduce(0) { $0 + $1.totalDuration(at: timerEngine.isRunning($1) ? now : .now) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button(action: onExpand) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(accentColor)
+                        .frame(width: 7.5, height: 7.5)
+
+                    Text(title)
+                        .font(.system(.caption, design: .rounded).weight(.bold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+
+                    Text("\(tasks.count)")
+                        .font(.caption2.monospacedDigit().weight(.bold))
+                        .foregroundStyle(accentColor)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(accentColor.opacity(0.14)))
+
+                    Spacer()
+
+                    if totalDuration > 0 {
+                        Text(TimeFormatting.formatCompact(totalDuration))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Divider().opacity(0.35)
+
+            VStack(spacing: 2) {
+                ForEach(tasks.prefix(3)) { task in
+                    MenuBarTaskRow(task: task)
+                }
+            }
+
+            if tasks.count > 3 {
+                Button(action: onExpand) {
+                    Text("View all \(tasks.count) tasks →")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(accentColor)
+                        .padding(.horizontal, 8)
+                        .padding(.top, 2)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(ZeroInUI.bentoSurface(for: colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+        )
     }
 }
