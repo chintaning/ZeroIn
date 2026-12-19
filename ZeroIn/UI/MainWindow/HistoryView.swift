@@ -265,20 +265,34 @@ struct HistoryView: View {
                     Label("Export Markdown...", systemImage: "doc.plaintext")
                 }
             } label: {
-                HStack(spacing: 5) {
+                HStack(spacing: 6) {
                     Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 11, weight: .bold))
                     Text("Export")
                         .font(.caption.weight(.semibold))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .opacity(0.85)
                 }
-                .foregroundStyle(.primary)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .padding(.vertical, 6.5)
+                .background(
+                    Capsule()
+                        .fill(themeManager.accentHeroGradient)
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(.white.opacity(0.18), lineWidth: 1)
+                )
+                .shadow(color: themeManager.accentColor.opacity(0.28), radius: 6, y: 2)
+                .contentShape(Capsule())
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
             .fixedSize()
+            .help("Export time log as CSV or Markdown")
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
@@ -338,7 +352,9 @@ struct HistoryView: View {
                 } label: {
                     menuPillLabel(selectedProjectFilterTitle)
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
                 .fixedSize()
 
                 Menu {
@@ -352,7 +368,9 @@ struct HistoryView: View {
                 } label: {
                     menuPillLabel(dateRange.rawValue)
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
                 .fixedSize()
 
                 Menu {
@@ -366,7 +384,9 @@ struct HistoryView: View {
                 } label: {
                     menuPillLabel(statusFilter.rawValue)
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
                 .fixedSize()
 
                 Spacer()
@@ -406,6 +426,7 @@ struct HistoryView: View {
         .padding(.vertical, 6)
         .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
         .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .contentShape(Capsule())
     }
 
     private var last14DaysActivity: [(day: Date, duration: TimeInterval)] {

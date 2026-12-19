@@ -64,24 +64,49 @@ struct TaskDetailView: View {
                             .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
                     )
 
-                Button {
-                    showDeleteConfirmation = true
-                } label: {
-                    Label("Delete Task", systemImage: "trash")
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(.red)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
-                        .background(
-                            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                                .fill(Color.red.opacity(0.10))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                                .strokeBorder(Color.red.opacity(0.25), lineWidth: 1)
-                        )
+                HStack(spacing: 10) {
+                    Button {
+                        withAnimation(.snappy(duration: 0.22)) {
+                            _ = timerEngine.duplicateTask(task)
+                        }
+                    } label: {
+                        Label("Duplicate", systemImage: "doc.on.doc")
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(
+                                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                                    .fill(ZeroInUI.bentoSurface(for: colorScheme))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                                    .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                            )
+                            .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        showDeleteConfirmation = true
+                    } label: {
+                        Label("Delete Task", systemImage: "trash")
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(
+                                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                                    .fill(Color.red.opacity(0.10))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                                    .strokeBorder(Color.red.opacity(0.25), lineWidth: 1)
+                            )
+                            .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .padding(14)
         }

@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import SwiftData
 @preconcurrency import UserNotifications
 
 enum MilestoneScheduleMode: String, CaseIterable, Identifiable, Sendable {
@@ -61,15 +62,21 @@ final class NotificationService: MilestoneScheduling {
     enum SettingsKey {
         static let scheduleMode = "zeroin.milestone.mode"
         static let customMinutes = "zeroin.milestone.customMinutes"
+        static let morningDigestEnabled = "zeroin.morningDigest.enabled"
+        static let morningDigestHour = "zeroin.morningDigest.hour"
+        static let morningDigestMinute = "zeroin.morningDigest.minute"
     }
 
     private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
 
     private let userDefaults: UserDefaults
     private var hasRequestedAuthorization = false
+    private var modelSaveObserver: NSObjectProtocol?
+    private var digestRefreshTask: Task<Void, Never>?
 
     private nonisolated static let identifierPrefix = "zeroin.milestone."
     private nonisolated static let pomodoroPrefix = "zeroin.pomodoro."
+    private nonisolated static let morningDigestPrefix = "zeroin.morningDigest."
 
     private var isAppBundle: Bool {
         Bundle.main.bundleURL.pathExtension == "app"
@@ -82,6 +89,40 @@ final class NotificationService: MilestoneScheduling {
         }
         if userDefaults.integer(forKey: SettingsKey.customMinutes) == 0 {
             userDefaults.set(45, forKey: SettingsKey.customMinutes)
+        }
+        if userDefaults.object(forKey: SettingsKey.morningDigestEnabled) == nil {
+            userDefaults.set(true, forKey: SettingsKey.morningDigestEnabled)
+        }
+        if userDefaults.object(forKey: SettingsKey.morningDigestHour) == nil {
+            userDefaults.set(9, forKey: SettingsKey.morningDigestHour)
+        }
+        if userDefaults.object(forKey: SettingsKey.morningDigestMinute) == nil {
+            userDefaults.set(0, forKey: SettingsKey.morningDigestMinute)
+        }
+    }
+
+    var morningDigestEnabled: Bool {
+        get { userDefaults.bool(forKey: SettingsKey.morningDigestEnabled) }
+        set { userDefaults.set(newValue, forKey: SettingsKey.morningDigestEnabled) }
+    }
+
+    var morningDigestHour: Int {
+        get {
+            let value = userDefaults.integer(forKey: SettingsKey.morningDigestHour)
+            return (0...23).contains(value) ? value : 9
+        }
+        set {
+            userDefaults.set(max(0, min(23, newValue)), forKey: SettingsKey.morningDigestHour)
+        }
+    }
+
+    var morningDigestMinute: Int {
+        get {
+            let value = userDefaults.integer(forKey: SettingsKey.morningDigestMinute)
+            return (0...59).contains(value) ? value : 0
+        }
+        set {
+            userDefaults.set(max(0, min(59, newValue)), forKey: SettingsKey.morningDigestMinute)
         }
     }
 
@@ -177,6 +218,135 @@ final class NotificationService: MilestoneScheduling {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    // MARK: - Morning Due-Today Digest
+
+    func observeModelChanges(container: ModelContainer) {
+        guard modelSaveObserver == nil else { return }
+        modelSaveObserver = NotificationCenter.default.addObserver(
+            forName: ModelContext.didSave,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.digestRefreshTask?.cancel()
+                self.digestRefreshTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .milliseconds(400))
+                    guard !Task.isCancelled, let self else { return }
+                    self.refreshMorningDigest(using: container)
+                }
+            }
+        }
+    }
+
+    func refreshMorningDigest(using container: ModelContainer) {
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { !$0.isCompleted && $0.dueDate != nil },
+            sortBy: [SortDescriptor(\TaskItem.sortOrder), SortDescriptor(\TaskItem.createdAt)]
+        )
+        let tasks = (try? container.mainContext.fetch(descriptor)) ?? []
+        scheduleMorningDigest(tasks: tasks)
+    }
+
+    func scheduleMorningDigest(tasks: [TaskItem], now: Date = .now, calendar: Calendar = .current) {
+        cancelMorningDigest()
+        guard isAppBundle, morningDigestEnabled else { return }
+
+        requestAuthorizationIfNeeded()
+
+        let center = UNUserNotificationCenter.current()
+        let fireDates = Self.upcomingDigestFireDates(
+            hour: morningDigestHour,
+            minute: morningDigestMinute,
+            daysAhead: 7,
+            now: now,
+            calendar: calendar
+        )
+
+        let dayFormatter = DateFormatter()
+        dayFormatter.calendar = calendar
+        dayFormatter.dateFormat = "yyyy-MM-dd"
+
+        for fireDate in fireDates {
+            guard let digest = Self.buildMorningDigestContent(tasks: tasks, on: fireDate, calendar: calendar) else {
+                continue
+            }
+
+            let content = UNMutableNotificationContent()
+            content.title = digest.title
+            content.body = digest.body
+            content.sound = .default
+
+            let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+            let identifier = "\(Self.morningDigestPrefix)\(dayFormatter.string(from: fireDate))"
+            center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+        }
+    }
+
+    func cancelMorningDigest() {
+        guard isAppBundle else { return }
+        let center = UNUserNotificationCenter.current()
+        Task {
+            let requests = await center.pendingNotificationRequests()
+            let ids = requests
+                .map(\.identifier)
+                .filter { $0.hasPrefix(Self.morningDigestPrefix) }
+            if !ids.isEmpty {
+                center.removePendingNotificationRequests(withIdentifiers: ids)
+            }
+        }
+    }
+
+    static func upcomingDigestFireDates(
+        hour: Int,
+        minute: Int,
+        daysAhead: Int = 7,
+        now: Date = .now,
+        calendar: Calendar = .current
+    ) -> [Date] {
+        let startOfToday = calendar.startOfDay(for: now)
+        let clampedHour = max(0, min(23, hour))
+        let clampedMinute = max(0, min(59, minute))
+
+        var dates: [Date] = []
+        for offset in 0..<max(1, daysAhead) {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: startOfToday),
+                  let fireDate = calendar.date(bySettingHour: clampedHour, minute: clampedMinute, second: 0, of: day) else {
+                continue
+            }
+            if fireDate > now {
+                dates.append(fireDate)
+            }
+        }
+        return dates
+    }
+
+    static func buildMorningDigestContent(
+        tasks: [TaskItem],
+        on targetDay: Date,
+        calendar: Calendar = .current
+    ) -> (title: String, body: String)? {
+        let dueTasks = tasks.filter { task in
+            guard !task.isCompleted, let dueDate = task.dueDate else { return false }
+            return calendar.isDate(dueDate, inSameDayAs: targetDay)
+        }
+        guard !dueTasks.isEmpty else { return nil }
+
+        let count = dueTasks.count
+        let title = count == 1 ? "ZeroIn · 1 Task Due Today" : "ZeroIn · \(count) Tasks Due Today"
+
+        let maxListed = 4
+        let listedLines = dueTasks.prefix(maxListed).map { task -> String in
+            let cleaned = task.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            return "• \(cleaned.isEmpty ? "Untitled Task" : cleaned)"
+        }
+
+        let remaining = count - listedLines.count
+        let bodyLines = remaining > 0 ? listedLines + ["+ \(remaining) more"] : listedLines
+        return (title: title, body: bodyLines.joined(separator: "\n"))
     }
 
     private func formatMilestoneTitle(_ seconds: TimeInterval) -> String {

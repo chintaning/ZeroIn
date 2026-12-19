@@ -113,6 +113,7 @@ private struct KanbanColumnView: View {
 
             if isAddingInline {
                 inlineAddCard
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
 
             ScrollView(.vertical, showsIndicators: true) {
@@ -145,6 +146,8 @@ private struct KanbanColumnView: View {
                     }
                 }
                 .animation(.snappy(duration: 0.22), value: tasks.map(\.id))
+                .padding(.horizontal, 6)
+                .padding(.top, 4)
                 .padding(.bottom, 12)
                 .frame(maxWidth: .infinity, minHeight: 160, alignment: .top)
                 .contentShape(Rectangle())
@@ -192,6 +195,7 @@ private struct KanbanColumnView: View {
 
             Text("\(tasks.count)")
                 .font(.caption2.monospacedDigit().weight(.semibold))
+                .contentTransition(.numericText())
                 .foregroundStyle(columnAccent)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
@@ -199,6 +203,7 @@ private struct KanbanColumnView: View {
                     Capsule()
                         .fill(columnAccent.opacity(0.14))
                 )
+                .animation(.snappy(duration: 0.18), value: tasks.count)
 
             Spacer()
 
@@ -210,11 +215,14 @@ private struct KanbanColumnView: View {
 
             if status != .done {
                 Button {
-                    isAddingInline.toggle()
-                    isInlineFieldFocused = isAddingInline
+                    withAnimation(.snappy(duration: 0.2)) {
+                        isAddingInline.toggle()
+                        isInlineFieldFocused = isAddingInline
+                    }
                 } label: {
                     Image(systemName: isAddingInline ? "xmark" : "plus")
                         .font(.caption.weight(.bold))
+                        .contentTransition(.symbolEffect(.replace))
                         .foregroundStyle(.secondary)
                         .frame(width: 22, height: 22)
                         .background(Circle().fill(Color.primary.opacity(0.06)))
@@ -359,6 +367,15 @@ private struct KanbanColumnView: View {
             )
         }
 
+        Button {
+            withAnimation(.snappy(duration: 0.22)) {
+                let copy = timerEngine.duplicateTask(task)
+                selectedTask = copy
+            }
+        } label: {
+            Label("Duplicate", systemImage: "doc.on.doc")
+        }
+
         Divider()
 
         Button(role: .destructive) {
@@ -457,6 +474,7 @@ private struct KanbanCardView: View {
                     } label: {
                         Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
                             .font(.system(size: 16))
+                            .contentTransition(.symbolEffect(.replace))
                             .foregroundStyle(task.isCompleted ? Color(hex: "#10B981") : .secondary)
                             .padding(.top, 1)
                     }
@@ -485,8 +503,10 @@ private struct KanbanCardView: View {
                         HStack(spacing: 4) {
                             Image(systemName: isRunning ? "waveform" : "clock")
                                 .font(.system(size: 10))
+                                .contentTransition(.symbolEffect(.replace))
                             Text(isRunning ? TimeFormatting.formatClock(trackedTime) : TimeFormatting.formatCompact(trackedTime))
                                 .font(.caption.monospacedDigit().weight(isRunning ? .semibold : .medium))
+                                .contentTransition(.numericText())
                                 .lineLimit(1)
                         }
                         .fixedSize(horizontal: true, vertical: false)
@@ -527,10 +547,12 @@ private struct KanbanCardView: View {
                         HStack(spacing: 4) {
                             Image(systemName: isRunning ? "pause.fill" : "play.fill")
                                 .font(.system(size: 10, weight: .bold))
+                                .contentTransition(.symbolEffect(.replace))
                             if isRunning {
                                 Text("Pause")
                                     .font(.caption2.weight(.semibold))
                                     .lineLimit(1)
+                                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
                             }
                         }
                         .fixedSize(horizontal: true, vertical: false)
@@ -568,16 +590,19 @@ private struct KanbanCardView: View {
             RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                 .strokeBorder(
                     isSelected
-                        ? Color.accentColor.opacity(0.85)
+                        ? accentColor.opacity(0.90)
                         : (isRunning ? accentColor.opacity(0.55) : (isHovered ? Color.primary.opacity(0.22) : ZeroInUI.hairlineBorder)),
                     lineWidth: isSelected ? 1.75 : 1
                 )
         )
+        .scaleEffect(isHovered && !isSelected ? 1.008 : 1.0)
         .shadow(
             color: isRunning ? accentColor.opacity(0.16) : .black.opacity(isHovered || isSelected ? 0.10 : 0.04),
             radius: isHovered || isRunning ? 6 : 2,
             y: 2
         )
+        .animation(.snappy(duration: 0.2), value: isRunning)
+        .animation(.snappy(duration: 0.18), value: task.isCompleted)
         .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous))
         .onHover { hovering in
             withAnimation(.easeInOut(duration: 0.12)) {

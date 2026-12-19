@@ -117,6 +117,7 @@ struct TaskListView: View {
 
             if displayMode == .list {
                 listFilterBar
+                    .transition(.move(edge: .top).combined(with: .opacity))
                     .contentShape(Rectangle())
                     .onTapGesture {
                         selectedTask = nil
@@ -126,43 +127,54 @@ struct TaskListView: View {
             Divider()
                 .opacity(0.45)
 
-            if displayMode == .board {
-                KanbanBoardView(
-                    tasks: baseScopedTasks,
-                    showProjectBadge: !isProjectScope,
-                    defaultProject: currentProject,
-                    markTodayOnAdd: scope == .today,
-                    selectedTask: $selectedTask
-                )
-            } else if listFilteredTasks.isEmpty {
-                emptyState
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 8) {
-                        ForEach(listFilteredTasks) { task in
-                            TaskRowView(
-                                task: task,
-                                showProjectBadge: !isProjectScope,
-                                isCompact: false,
-                                isSelected: selectedTask?.id == task.id
-                            )
-                            .onTapGesture {
-                                selectedTask = task
-                            }
-                            .contextMenu {
-                                taskContextMenu(for: task)
+            Group {
+                if displayMode == .board {
+                    KanbanBoardView(
+                        tasks: baseScopedTasks,
+                        showProjectBadge: !isProjectScope,
+                        defaultProject: currentProject,
+                        markTodayOnAdd: scope == .today,
+                        selectedTask: $selectedTask
+                    )
+                    .transition(.opacity.combined(with: .scale(scale: 0.992)))
+                } else if listFilteredTasks.isEmpty {
+                    emptyState
+                        .transition(.opacity)
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 10) {
+                            ForEach(listFilteredTasks) { task in
+                                TaskRowView(
+                                    task: task,
+                                    showProjectBadge: !isProjectScope,
+                                    isCompact: false,
+                                    isSelected: selectedTask?.id == task.id
+                                )
+                                .onTapGesture {
+                                    withAnimation(.snappy(duration: 0.2)) {
+                                        selectedTask = task
+                                    }
+                                }
+                                .contextMenu {
+                                    taskContextMenu(for: task)
+                                }
                             }
                         }
+                        .animation(.snappy(duration: 0.2), value: listFilteredTasks.map(\.id))
+                        .padding(.leading, 18)
+                        .padding(.trailing, 22)
+                        .padding(.vertical, 16)
+                        .frame(maxWidth: .infinity, alignment: .top)
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 14)
-                    .frame(maxWidth: .infinity, alignment: .top)
-                }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    selectedTask = nil
+                    .transition(.opacity.combined(with: .scale(scale: 0.992)))
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        selectedTask = nil
+                    }
                 }
             }
+            .animation(.snappy(duration: 0.22), value: displayMode)
+            .animation(.snappy(duration: 0.18), value: statusFilter)
         }
         .sheet(item: $editingProject) { project in
             ProjectSheetView(project: project)
@@ -533,6 +545,15 @@ struct TaskListView: View {
                 task.isToday ? "Remove from Today" : "Focus Today",
                 systemImage: task.isToday ? "star.slash" : "star.fill"
             )
+        }
+
+        Button {
+            withAnimation(.snappy(duration: 0.22)) {
+                let copy = timerEngine.duplicateTask(task)
+                selectedTask = copy
+            }
+        } label: {
+            Label("Duplicate", systemImage: "doc.on.doc")
         }
 
         Divider()

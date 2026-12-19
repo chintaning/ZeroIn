@@ -201,4 +201,36 @@ final class TimerEngineTests: XCTestCase {
         engine.toggleActiveOrLastTask()
         XCTAssertTrue(engine.isRunning(task))
     }
+
+    func testDuplicateTaskCopiesDetailsWithoutRecordedTime() throws {
+        let project = try XCTUnwrap(engine.createProject(name: "Design", colorHex: "#7C3AED"))
+        let due = now.addingTimeInterval(86_400)
+        let original = try XCTUnwrap(
+            engine.createTask(
+                rawInput: "Wireframes",
+                defaultProject: project,
+                markToday: true,
+                priority: .high,
+                dueDate: due,
+                notes: "Include mobile breakpoints"
+            )
+        )
+
+        engine.play(task: original)
+        now = now.addingTimeInterval(600)
+        engine.pause()
+        XCTAssertEqual(original.totalDuration(at: now), 600, accuracy: 0.01)
+
+        let copy = engine.duplicateTask(original)
+        XCTAssertNotEqual(copy.id, original.id)
+        XCTAssertEqual(copy.title, "Wireframes (Copy)")
+        XCTAssertEqual(copy.notes, "Include mobile breakpoints")
+        XCTAssertEqual(copy.priority, .high)
+        XCTAssertEqual(copy.dueDate, due)
+        XCTAssertTrue(copy.isToday)
+        XCTAssertEqual(copy.project?.id, project.id)
+        XCTAssertFalse(copy.isCompleted)
+        XCTAssertTrue(copy.sessions.isEmpty)
+        XCTAssertEqual(copy.totalDuration(at: now), 0, accuracy: 0.01)
+    }
 }

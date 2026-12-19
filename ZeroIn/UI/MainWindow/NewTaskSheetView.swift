@@ -100,12 +100,12 @@ struct NewTaskSheetView: View {
                             Text("Notes (optional)...")
                                 .font(.callout)
                                 .foregroundStyle(.tertiary)
-                                .padding(.top, 4)
-                                .padding(.leading, 4)
+                                .allowsHitTesting(false)
                         }
                         TextEditor(text: $notes)
                             .font(.callout)
                             .scrollContentBackground(.hidden)
+                            .padding(.leading, -5)
                             .frame(height: 68)
                     }
                 }
@@ -201,37 +201,57 @@ struct NewTaskSheetView: View {
 
                     Divider().opacity(0.35)
 
-                    Toggle(isOn: $isToday) {
+                    HStack {
                         Label("Focus Today", systemImage: "star.fill")
                             .font(.callout.weight(.medium))
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
+
+                        Toggle("", isOn: $isToday)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .tint(themeManager.accentColor)
                     }
-                    .toggleStyle(.switch)
-                    .tint(themeManager.accentColor)
 
                     Divider().opacity(0.35)
 
-                    HStack {
-                        Toggle(isOn: $hasDueDate.animation(.snappy(duration: 0.18))) {
-                            Label("Due Date", systemImage: "calendar")
-                                .font(.callout.weight(.medium))
-                        }
-                        .toggleStyle(.switch)
-                        .tint(themeManager.accentColor)
+                    HStack(spacing: 10) {
+                        Label("Due Date", systemImage: "calendar")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
 
                         if hasDueDate {
                             DatePicker("", selection: $dueDate, displayedComponents: [.date])
                                 .labelsHidden()
+                                .controlSize(.small)
                         }
+
+                        Toggle("", isOn: $hasDueDate.animation(.snappy(duration: 0.18)))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .tint(themeManager.accentColor)
                     }
 
                     Divider().opacity(0.35)
 
-                    Toggle(isOn: $startTimer) {
+                    HStack {
                         Label("Start Timer Immediately", systemImage: "play.fill")
                             .font(.callout.weight(.medium))
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
+
+                        Toggle("", isOn: $startTimer)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .tint(themeManager.accentColor)
                     }
-                    .toggleStyle(.switch)
-                    .tint(themeManager.accentColor)
                 }
                 .padding(14)
                 .background(

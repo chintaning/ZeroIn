@@ -121,10 +121,12 @@ struct MenuBarPopoverView: View {
                 .padding(.horizontal, 14)
                 .padding(.top, 12)
                 .padding(.bottom, 10)
+                .animation(.snappy(duration: 0.22), value: timerEngine.activeTask?.id)
 
             quickAddBar
                 .padding(.horizontal, 14)
                 .padding(.bottom, 10)
+                .animation(.snappy(duration: 0.18), value: matchingProjectsForTag.map(\.id))
 
             filterStrip
                 .padding(.horizontal, 14)
@@ -136,6 +138,7 @@ struct MenuBarPopoverView: View {
             if orderedTasksForDisplay.isEmpty {
                 emptyStateView
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(.opacity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 2) {
@@ -143,10 +146,12 @@ struct MenuBarPopoverView: View {
                             MenuBarTaskRow(task: task)
                         }
                     }
+                    .animation(.snappy(duration: 0.2), value: orderedTasksForDisplay.map(\.id))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .transition(.opacity)
             }
         }
         .frame(width: 360, height: 460)
@@ -211,6 +216,7 @@ struct MenuBarPopoverView: View {
                             : timerEngine.activeTaskCumulativeElapsed
                     ))
                         .font(.system(size: 23, weight: .light, design: .rounded).monospacedDigit())
+                        .contentTransition(.numericText())
                         .foregroundStyle(.white)
 
                     HStack(spacing: 6) {
@@ -251,6 +257,7 @@ struct MenuBarPopoverView: View {
                 RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                     .fill(themeManager.accentHeroGradient)
             )
+            .transition(.move(edge: .top).combined(with: .opacity))
         } else {
             HStack(spacing: 8) {
                 Text("Tasks")
@@ -363,6 +370,7 @@ struct MenuBarPopoverView: View {
                         }
                     }
                 }
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
     }
@@ -420,7 +428,7 @@ struct MenuBarPopoverView: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 5) {
                         if let id = selectedProjectID,
                            let project = projects.first(where: { $0.id == id }),
                            !filterUnassignedOnly {
@@ -429,20 +437,22 @@ struct MenuBarPopoverView: View {
                                 .frame(width: 6, height: 6)
                         }
                         Text(selectedProjectLabel)
-                            .font(.caption)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.primary)
                             .lineLimit(1)
                         Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 8))
+                            .font(.system(size: 8.5, weight: .semibold))
+                            .foregroundStyle(.secondary)
                     }
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(Color.primary.opacity(0.05))
-                    )
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                    .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                    .contentShape(Capsule())
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
                 .fixedSize()
             }
         }
@@ -508,10 +518,13 @@ private struct MenuBarTaskRow: View {
     var body: some View {
         HStack(spacing: 9) {
             Button {
-                timerEngine.toggleCompletion(for: task)
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.toggleCompletion(for: task)
+                }
             } label: {
                 Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 15))
+                    .contentTransition(.symbolEffect(.replace))
                     .foregroundStyle(task.isCompleted ? accentColor : (isHovered ? .primary : .secondary))
             }
             .buttonStyle(.plain)
@@ -565,14 +578,18 @@ private struct MenuBarTaskRow: View {
             if trackedTime > 0 || isRunning {
                 Text(isRunning ? TimeFormatting.formatClock(trackedTime) : TimeFormatting.formatCompact(trackedTime))
                     .font(.caption2.monospacedDigit().weight(isRunning ? .semibold : .regular))
+                    .contentTransition(.numericText())
                     .foregroundStyle(isRunning ? accentColor : .secondary)
             }
 
             Button {
-                timerEngine.toggle(task: task)
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.toggle(task: task)
+                }
             } label: {
                 Image(systemName: isRunning ? "pause.fill" : "play.fill")
                     .font(.system(size: 10, weight: .bold))
+                    .contentTransition(.symbolEffect(.replace))
                     .foregroundStyle(isRunning ? .white : (isHovered ? .white : .secondary))
                     .frame(width: 24, height: 24)
                     .background(

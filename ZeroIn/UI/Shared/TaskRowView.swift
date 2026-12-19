@@ -30,10 +30,13 @@ struct TaskRowView: View {
     var body: some View {
         HStack(spacing: isCompact ? 8 : 10) {
             Button {
-                timerEngine.toggleCompletion(for: task)
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.toggleCompletion(for: task)
+                }
             } label: {
                 Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: isCompact ? 15 : 16))
+                    .contentTransition(.symbolEffect(.replace))
                     .foregroundStyle(task.isCompleted ? Color.green : Color.secondary)
             }
             .buttonStyle(.plain)
@@ -86,6 +89,7 @@ struct TaskRowView: View {
                 Text(isRunning ? TimeFormatting.formatClock(trackedTime) : TimeFormatting.formatCompact(trackedTime))
                     .font(.caption.monospacedDigit())
                     .fontWeight(isRunning ? .semibold : .regular)
+                    .contentTransition(.numericText())
                     .foregroundStyle(isRunning ? accentColor : Color.secondary)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
@@ -96,10 +100,13 @@ struct TaskRowView: View {
             }
 
             Button {
-                timerEngine.toggle(task: task)
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.toggle(task: task)
+                }
             } label: {
                 Image(systemName: isRunning ? "pause.fill" : "play.fill")
                     .font(.system(size: 11, weight: .bold))
+                    .contentTransition(.symbolEffect(.replace))
                     .foregroundStyle(isRunning ? .white : (isHovered ? .white : .secondary))
                     .frame(width: 28, height: 28)
                     .background(
@@ -110,8 +117,8 @@ struct TaskRowView: View {
             .buttonStyle(.plain)
             .help(isRunning ? "Pause timer" : (task.isCompleted ? "Reopen & start timer" : "Start timer"))
         }
-        .padding(.vertical, isCompact ? 4 : 11)
-        .padding(.horizontal, isCompact ? 6 : 14)
+        .padding(.vertical, isCompact ? 4 : 12)
+        .padding(.horizontal, isCompact ? 6 : 16)
         .background(
             RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                 .fill(isRunning ? accentColor.opacity(0.14) : ZeroInUI.bentoSurface(for: colorScheme))
@@ -120,11 +127,14 @@ struct TaskRowView: View {
             RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                 .strokeBorder(
                     isSelected
-                        ? themeManager.accentColor.opacity(0.85)
+                        ? accentColor.opacity(0.90)
                         : (isRunning ? accentColor.opacity(0.5) : (isHovered ? Color.primary.opacity(0.18) : ZeroInUI.hairlineBorder)),
-                    lineWidth: isSelected ? 1.5 : 1
+                    lineWidth: isSelected ? 1.75 : 1
                 )
         )
+        .scaleEffect(isHovered && !isSelected ? 1.004 : 1.0)
+        .animation(.snappy(duration: 0.2), value: isRunning)
+        .animation(.snappy(duration: 0.18), value: task.isCompleted)
         .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous))
         .onHover { hovering in
             withAnimation(.easeInOut(duration: 0.12)) {

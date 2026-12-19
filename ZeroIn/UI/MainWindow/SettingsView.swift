@@ -104,6 +104,22 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Morning Due Summary") {
+                Toggle("Daily due-today notification", isOn: morningDigestEnabledBinding)
+
+                if notificationService.morningDigestEnabled {
+                    DatePicker(
+                        "Morning time",
+                        selection: morningDigestTimeBinding,
+                        displayedComponents: .hourAndMinute
+                    )
+                }
+
+                Text("Sends one notification each morning listing incomplete tasks whose due date is that day.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Updates") {
                 Toggle("Automatically check for updates", isOn: autoCheckBinding)
 
@@ -178,6 +194,35 @@ struct SettingsView: View {
         Binding(
             get: { updateService.autoCheckEnabled },
             set: { updateService.autoCheckEnabled = $0 }
+        )
+    }
+
+    private var morningDigestEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { notificationService.morningDigestEnabled },
+            set: { newValue in
+                notificationService.morningDigestEnabled = newValue
+                notificationService.refreshMorningDigest(using: PersistenceController.shared.container)
+            }
+        )
+    }
+
+    private var morningDigestTimeBinding: Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(
+                    bySettingHour: notificationService.morningDigestHour,
+                    minute: notificationService.morningDigestMinute,
+                    second: 0,
+                    of: .now
+                ) ?? .now
+            },
+            set: { newDate in
+                let components = Calendar.current.dateComponents([.hour, .minute], from: newDate)
+                notificationService.morningDigestHour = components.hour ?? 9
+                notificationService.morningDigestMinute = components.minute ?? 0
+                notificationService.refreshMorningDigest(using: PersistenceController.shared.container)
+            }
         )
     }
 

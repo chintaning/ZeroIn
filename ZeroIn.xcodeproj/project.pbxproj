@@ -40,6 +40,7 @@
 		85C306C610BB7BF11344EDA8 /* HistoryAndFormattingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6062782EB92C1ED5639AAB48 /* HistoryAndFormattingTests.swift */; };
 		FD0536AFBF8132F9E602C5DE /* TimerEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93E61C20869C80D4FC099E10 /* TimerEngineTests.swift */; };
 		D3EE9FA037CBE66AB92C61F5 /* UpdateServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4201393F52D81D46226282DB /* UpdateServiceTests.swift */; };
+		3FE88E1A460FBEF960E31BF8 /* NotificationServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F880027D15FA4EF96F271C77 /* NotificationServiceTests.swift */; };
 /* End PBXBuildFile section */
 /* Begin PBXContainerItemProxy section */
 		310D6E7E8B0D081817CB2F56 /* PBXContainerItemProxy */ = {
@@ -86,6 +87,7 @@
 		6062782EB92C1ED5639AAB48 /* HistoryAndFormattingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryAndFormattingTests.swift; sourceTree = "<group>"; };
 		93E61C20869C80D4FC099E10 /* TimerEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerEngineTests.swift; sourceTree = "<group>"; };
 		4201393F52D81D46226282DB /* UpdateServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateServiceTests.swift; sourceTree = "<group>"; };
+		F880027D15FA4EF96F271C77 /* NotificationServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationServiceTests.swift; sourceTree = "<group>"; };
 		D8CA71352C0B8E832AD0D04F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		EFC24D91D60F0F0B5291039D /* ZeroIn.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ZeroIn.entitlements; sourceTree = "<group>"; };
 		9BB64FD19ED26E8CD21BD076 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -218,6 +220,7 @@
 				6062782EB92C1ED5639AAB48 /* HistoryAndFormattingTests.swift */,
 				93E61C20869C80D4FC099E10 /* TimerEngineTests.swift */,
 				4201393F52D81D46226282DB /* UpdateServiceTests.swift */,
+				F880027D15FA4EF96F271C77 /* NotificationServiceTests.swift */,
 			);
 			path = ZeroInTests;
 			sourceTree = "<group>";
@@ -357,6 +360,7 @@
 				85C306C610BB7BF11344EDA8 /* HistoryAndFormattingTests.swift in Sources */,
 				FD0536AFBF8132F9E602C5DE /* TimerEngineTests.swift in Sources */,
 				D3EE9FA037CBE66AB92C61F5 /* UpdateServiceTests.swift in Sources */,
+				3FE88E1A460FBEF960E31BF8 /* NotificationServiceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -410,11 +414,11 @@
 				CODE_SIGN_ENTITLEMENTS = ZeroIn/ZeroIn.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ZeroIn/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zeroin.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
@@ -428,11 +432,11 @@
 				CODE_SIGN_ENTITLEMENTS = ZeroIn/ZeroIn.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ZeroIn/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zeroin.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};

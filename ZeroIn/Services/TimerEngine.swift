@@ -357,6 +357,27 @@ final class TimerEngine {
         return project
     }
 
+    @discardableResult
+    func duplicateTask(_ task: TaskItem) -> TaskItem {
+        let nextOrder = nextSortOrder(in: task.project)
+        let copy = TaskItem(
+            title: "\(task.title) (Copy)",
+            notes: task.notes,
+            isCompleted: false,
+            completedAt: nil,
+            priority: task.priority,
+            status: task.status == .done ? .todo : task.status,
+            dueDate: task.dueDate,
+            isToday: task.isToday,
+            sortOrder: nextOrder,
+            createdAt: dateProvider(),
+            project: task.project
+        )
+        modelContext.insert(copy)
+        saveContext()
+        return copy
+    }
+
     func deleteTask(_ task: TaskItem) {
         if isRunning(task) {
             pause()

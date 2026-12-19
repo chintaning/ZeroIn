@@ -8,6 +8,20 @@ enum SidebarDestination: Hashable {
     case history
 }
 
+private enum MainWindowSheet: Identifiable {
+    case newProject
+    case editProject(Project)
+    case newTask
+
+    var id: String {
+        switch self {
+        case .newProject: return "newProject"
+        case .editProject(let project): return "editProject-\(project.id.uuidString)"
+        case .newTask: return "newTask"
+        }
+    }
+}
+
 struct MainWindowView: View {
     @Environment(TimerEngine.self) private var timerEngine
     @Environment(ThemeManager.self) private var themeManager
@@ -22,9 +36,7 @@ struct MainWindowView: View {
     @State private var selection: SidebarDestination? = .today
     @State private var selectedTask: TaskItem?
     @State private var isSidebarCollapsed = false
-    @State private var isAddingProject = false
-    @State private var isAddingTaskGlobal = false
-    @State private var editingProject: Project?
+    @State private var activeSheet: MainWindowSheet?
     @State private var projectToDelete: Project?
     @State private var showArchivedSection = false
 
@@ -57,9 +69,13 @@ struct MainWindowView: View {
 
             ZStack(alignment: .trailing) {
                 detailContent
+                    .id(selection)
+                    .transition(.opacity.combined(with: .scale(scale: 0.992)))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.leading, isSidebarCollapsed ? 74 : 244)
                     .ignoresSafeArea(.container, edges: .top)
+                    .animation(.snappy(duration: 0.22), value: selection)
+                    .animation(.snappy(duration: 0.22), value: isSidebarCollapsed)
 
                 if let selectedTask, selection != .history {
                     Color.black.opacity(colorScheme == .dark ? 0.35 : 0.12)
@@ -90,52 +106,59 @@ struct MainWindowView: View {
             }
             .animation(.snappy(duration: 0.2), value: selectedTask?.id)
 
-            if isSidebarCollapsed {
-                collapsedSidebarPill
-                    .padding(.leading, 12)
-                    .padding(.top, 36)
-                    .padding(.bottom, 12)
-                    .transition(.move(edge: .leading).combined(with: .opacity))
-            } else {
-                sidebarContent
-                    .frame(width: 222)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                    )
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.28 : 0.08), radius: 14, y: 4)
-                    .padding(.leading, 12)
-                    .padding(.top, 36)
-                    .padding(.bottom, 12)
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+            Group {
+                if isSidebarCollapsed {
+                    collapsedSidebarPill
+                        .padding(.leading, 12)
+                        .padding(.top, 36)
+                        .padding(.bottom, 12)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                } else {
+                    sidebarContent
+                        .frame(width: 222)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                        )
+                        .shadow(color: .black.opacity(colorScheme == .dark ? 0.28 : 0.08), radius: 14, y: 4)
+                        .padding(.leading, 12)
+                        .padding(.top, 36)
+                        .padding(.bottom, 12)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                }
             }
+            .zIndex(10)
         }
         .animation(.snappy(duration: 0.22), value: isSidebarCollapsed)
         .onChange(of: selection) { _, _ in
             selectedTask = nil
         }
-        .sheet(isPresented: $isAddingProject) {
-            ProjectSheetView()
-        }
-        .sheet(isPresented: $isAddingTaskGlobal) {
-            let currentProject: Project? = {
-                if case .project(let id) = selection {
-                    return projects.first(where: { $0.id == id })
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .newProject:
+                ProjectSheetView()
+            case .editProject(let project):
+                ProjectSheetView(project: project)
+            case .newTask:
+                let currentProject: Project? = {
+                    if case .project(let id) = selection {
+                        return projects.first(where: { $0.id == id })
+                    }
+                    return nil
+                }()
+                NewTaskSheetView(
+                    defaultProject: currentProject,
+                    defaultToday: selection == .today
+                ) { created in
+                    selectedTask = created
                 }
-                return nil
-            }()
-            NewTaskSheetView(
-                defaultProject: currentProject,
-                defaultToday: selection == .today
-            ) { created in
-                selectedTask = created
             }
         }
         .background {
             // Keyboard shortcuts for Main Window
             Group {
-                Button("") { isAddingTaskGlobal = true }
+                Button("") { activeSheet = .newTask }
                     .keyboardShortcut("n", modifiers: .command)
                 Button("") {
                     withAnimation(.snappy(duration: 0.22)) {
@@ -148,12 +171,12 @@ struct MainWindowView: View {
             .allowsHitTesting(false)
         }
         .onKeyPress(.space) {
+            if NSApp.keyWindow?.firstResponder is NSTextView {
+                return .ignored
+            }
             guard let selectedTask else { return .ignored }
             timerEngine.toggle(task: selectedTask)
             return .handled
-        }
-        .sheet(item: $editingProject) { project in
-            ProjectSheetView(project: project)
         }
         .confirmationDialog(
             "Delete Project \"\(projectToDelete?.name ?? "")\"?",
@@ -193,7 +216,7 @@ struct MainWindowView: View {
                         sidebarPillButton(
                             title: "Today",
                             systemImage: "star.fill",
-                            iconColor: .orange,
+                            iconColor: .secondary,
                             count: todayCount,
                             destination: .today
                         )
@@ -201,7 +224,7 @@ struct MainWindowView: View {
                         sidebarPillButton(
                             title: "All Tasks",
                             systemImage: "rectangle.3.group",
-                            iconColor: themeManager.accentColor,
+                            iconColor: .secondary,
                             count: incompleteTasks.count,
                             destination: .allTasks
                         )
@@ -223,11 +246,14 @@ struct MainWindowView: View {
                                 .foregroundStyle(.tertiary)
                             Spacer()
                             Button {
-                                isAddingProject = true
+                                activeSheet = .newProject
                             } label: {
                                 Image(systemName: "plus")
-                                    .font(.caption.weight(.bold))
+                                    .font(.system(size: 11, weight: .bold))
                                     .foregroundStyle(.secondary)
+                                    .frame(width: 28, height: 28)
+                                    .background(Circle().fill(Color.primary.opacity(0.08)))
+                                    .contentShape(Circle())
                             }
                             .buttonStyle(.plain)
                             .help("New Project")
@@ -239,7 +265,7 @@ struct MainWindowView: View {
                         }
 
                         Button {
-                            isAddingProject = true
+                            activeSheet = .newProject
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: "plus.circle")
@@ -250,8 +276,11 @@ struct MainWindowView: View {
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
+                        .contentShape(Capsule())
                     }
 
                     if !archivedProjects.isEmpty {
@@ -292,6 +321,7 @@ struct MainWindowView: View {
                     .resizable()
                     .interpolation(.high)
                     .frame(width: 30, height: 30)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .help("Expand Sidebar")
@@ -302,14 +332,14 @@ struct MainWindowView: View {
 
             collapsedIconButton(
                 systemImage: "star.fill",
-                tint: .orange,
+                tint: .secondary,
                 helpText: "Today",
                 destination: .today
             )
 
             collapsedIconButton(
                 systemImage: "rectangle.3.group",
-                tint: themeManager.accentColor,
+                tint: .secondary,
                 helpText: "All Tasks",
                 destination: .allTasks
             )
@@ -345,6 +375,7 @@ struct MainWindowView: View {
                                     }
                                 }
                                 .frame(width: 32, height: 32)
+                                .contentShape(Circle())
                             }
                             .buttonStyle(.plain)
                             .help(project.name)
@@ -354,15 +385,17 @@ struct MainWindowView: View {
             }
 
             Button {
-                isAddingProject = true
+                activeSheet = .newProject
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(.secondary)
                     .frame(width: 32, height: 32)
                     .background(Circle().fill(Color.primary.opacity(0.06)))
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .contentShape(Circle())
             .help("New Project")
 
             Spacer(minLength: 0)
@@ -387,8 +420,8 @@ struct MainWindowView: View {
             .help("Theme: \(themeManager.appearanceMode.label) (click to switch)")
         }
         .padding(.vertical, 12)
-        .padding(.horizontal, 10)
-        .frame(width: 52)
+        .padding(.horizontal, 9)
+        .frame(width: 54)
         .background(
             Capsule()
                 .fill(ZeroInUI.sidebarSurface(for: colorScheme))
@@ -411,16 +444,20 @@ struct MainWindowView: View {
         let selectedForeground: Color = colorScheme == .dark ? Color(hex: "#111827") : .white
 
         return Button {
-            selection = destination
+            withAnimation(.snappy(duration: 0.2)) {
+                selection = destination
+            }
         } label: {
             Image(systemName: systemImage)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(isSelected ? selectedForeground : tint)
-                .frame(width: 34, height: 34)
+                .frame(width: 36, height: 36)
                 .background(
                     Circle()
-                        .fill(isSelected ? pillFill : Color.clear)
+                        .fill(isSelected ? pillFill : Color.primary.opacity(0.02))
                 )
+                .contentShape(Circle())
+                .animation(.snappy(duration: 0.18), value: isSelected)
         }
         .buttonStyle(.plain)
         .help(helpText)
@@ -452,7 +489,9 @@ struct MainWindowView: View {
         let selectedForeground: Color = colorScheme == .dark ? Color(hex: "#111827") : .white
 
         return Button {
-            selection = destination
+            withAnimation(.snappy(duration: 0.2)) {
+                selection = destination
+            }
         } label: {
             HStack(spacing: 9) {
                 Image(systemName: systemImage)
@@ -469,6 +508,7 @@ struct MainWindowView: View {
                 if count > 0 {
                     Text("\(count)")
                         .font(.caption2.monospacedDigit().weight(.semibold))
+                        .contentTransition(.numericText())
                         .foregroundStyle(isSelected ? selectedForeground.opacity(0.85) : .secondary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -485,6 +525,7 @@ struct MainWindowView: View {
                     .fill(isSelected ? pillFill : Color.clear)
             )
             .contentShape(Capsule())
+            .animation(.snappy(duration: 0.18), value: isSelected)
         }
         .buttonStyle(.plain)
     }
@@ -529,7 +570,7 @@ struct MainWindowView: View {
         .buttonStyle(.plain)
         .contextMenu {
             Button("Edit Project...") {
-                editingProject = project
+                activeSheet = .editProject(project)
             }
             Button(project.isArchived ? "Unarchive" : "Archive") {
                 project.isArchived.toggle()

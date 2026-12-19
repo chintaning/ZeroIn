@@ -49,6 +49,8 @@ struct ZeroInApp: App {
                     )
                     appDelegate.showDockIconIfNeeded()
                     updateService.checkOnLaunchIfNeeded()
+                    NotificationService.shared.observeModelChanges(container: persistenceController.container)
+                    NotificationService.shared.refreshMorningDigest(using: persistenceController.container)
                 }
         }
         .windowStyle(.hiddenTitleBar)
