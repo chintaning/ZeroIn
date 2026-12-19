@@ -719,6 +719,7 @@ struct BentoWorkspaceView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
             }
+            .padding(.top, 1.5)
             .onTapGesture {
                 selectedTask = activeTask
             }

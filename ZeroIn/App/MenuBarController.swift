@@ -200,7 +200,7 @@ final class MenuBarController: NSObject {
             truncatedTitleAttrs[.paragraphStyle] = paragraphStyle
 
             let titleHeight = titleFont.ascender - titleFont.descender
-            let titleY = (height - titleHeight) / 2 - 0.5
+            let titleY = (height - titleHeight) / 2 - 1.5
             let titleRect = NSRect(
                 x: horizontalPadding + dotSize + dotSpacing,
                 y: titleY,
@@ -211,7 +211,7 @@ final class MenuBarController: NSObject {
 
             // Time text
             let timeHeight = timeFont.ascender - timeFont.descender
-            let timeY = (height - timeHeight) / 2 - 0.5
+            let timeY = (height - timeHeight) / 2 - 1.5
             let timeRect = NSRect(
                 x: horizontalPadding + dotSize + dotSpacing + titleWidth + separatorSpacing,
                 y: timeY,
