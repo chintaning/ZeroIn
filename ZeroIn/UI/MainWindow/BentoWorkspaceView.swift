@@ -31,6 +31,7 @@ struct BentoWorkspaceView: View {
     @State private var activeTab: BentoWorkspaceTab = .allProjects
     @State private var expandedProjectID: UUID?
     @State private var showingUnassignedExpanded = false
+    @State private var showCompletedInProject = false
     @State private var searchText = ""
     @State private var pulseAnimation = false
 
@@ -280,63 +281,110 @@ struct BentoWorkspaceView: View {
         }
     }
 
-    // MARK: - 2D Bento Grid
+    // MARK: - 2D Bento Masonry Grid
+
+    private enum BentoGridItem: Identifiable {
+        case todayPulse
+        case project(Project)
+        case unassigned
+        case newProject
+
+        var id: String {
+            switch self {
+            case .todayPulse: return "todayPulse"
+            case .project(let p): return "project-\(p.id.uuidString)"
+            case .unassigned: return "unassigned"
+            case .newProject: return "newProject"
+            }
+        }
+    }
+
+    private var visibleGridItems: [BentoGridItem] {
+        var items: [BentoGridItem] = []
+        if activeTab == .focusToday || allTasks.contains(where: { $0.isIncludedInToday }) {
+            items.append(.todayPulse)
+        }
+        for project in activeProjects {
+            let projectTasks = tasks(for: project)
+            let counts = taskCounts(for: project)
+            if activeTab != .focusToday || !projectTasks.isEmpty || counts.total > 0 {
+                items.append(.project(project))
+            }
+        }
+        if !tasks(for: nil).isEmpty {
+            items.append(.unassigned)
+        }
+        items.append(.newProject)
+        return items
+    }
 
     private var projectTilesGrid: some View {
-        ScrollView {
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 305, maximum: 420), spacing: 16, alignment: .top)],
-                spacing: 16
-            ) {
-                if activeTab == .focusToday || allTasks.contains(where: { $0.isIncludedInToday }) {
-                    todayPulseTile
-                }
+        GeometryReader { geo in
+            let availableWidth = max(320, geo.size.width - 40)
+            let columnCount = availableWidth >= 920 ? 3 : (availableWidth >= 600 ? 2 : 1)
+            let items = visibleGridItems
 
-                ForEach(activeProjects) { project in
-                    let projectTasks = tasks(for: project)
-                    let counts = taskCounts(for: project)
-                    if activeTab != .focusToday || !projectTasks.isEmpty || counts.total > 0 {
-                        ProjectBentoTile(
-                            project: project,
-                            tasks: projectTasks,
-                            completedCount: counts.completed,
-                            totalCount: counts.total,
-                            selectedTask: $selectedTask,
-                            onExpand: {
-                                withAnimation(.snappy(duration: 0.22)) {
-                                    expandedProjectID = project.id
-                                }
-                            },
-                            onAddTask: { onNewTask(project) },
-                            onEditProject: { onEditProject(project) }
-                        )
+            ScrollView {
+                HStack(alignment: .top, spacing: 16) {
+                    ForEach(0..<columnCount, id: \.self) { colIndex in
+                        LazyVStack(spacing: 16) {
+                            ForEach(Array(items.enumerated()).filter { $0.offset % columnCount == colIndex }, id: \.element.id) { _, item in
+                                gridTileView(for: item)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
                     }
                 }
-
-                let unassignedTasks = tasks(for: nil)
-                let unassignedCounts = taskCounts(for: nil)
-                if !unassignedTasks.isEmpty {
-                    ProjectBentoTile(
-                        project: nil,
-                        tasks: unassignedTasks,
-                        completedCount: unassignedCounts.completed,
-                        totalCount: unassignedCounts.total,
-                        selectedTask: $selectedTask,
-                        onExpand: {
-                            withAnimation(.snappy(duration: 0.22)) {
-                                showingUnassignedExpanded = true
-                            }
-                        },
-                        onAddTask: { onNewTask(nil) },
-                        onEditProject: {}
-                    )
-                }
-
-                newProjectBentoTile
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
+                .padding(.bottom, timerEngine.activeTask != nil ? 90 : 24)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, timerEngine.activeTask != nil ? 90 : 24)
+        }
+    }
+
+    @ViewBuilder
+    private func gridTileView(for item: BentoGridItem) -> some View {
+        switch item {
+        case .todayPulse:
+            todayPulseTile
+        case .project(let project):
+            let projectTasks = tasks(for: project)
+            let counts = taskCounts(for: project)
+            ProjectBentoTile(
+                project: project,
+                tasks: projectTasks,
+                completedCount: counts.completed,
+                totalCount: counts.total,
+                selectedTask: $selectedTask,
+                onExpand: {
+                    withAnimation(.snappy(duration: 0.22)) {
+                        showCompletedInProject = false
+                        expandedProjectID = project.id
+                    }
+                },
+                onAddTask: { onNewTask(project) },
+                onEditProject: { onEditProject(project) }
+            )
+        case .unassigned:
+            let unassignedTasks = tasks(for: nil)
+            let unassignedCounts = taskCounts(for: nil)
+            ProjectBentoTile(
+                project: nil,
+                tasks: unassignedTasks,
+                completedCount: unassignedCounts.completed,
+                totalCount: unassignedCounts.total,
+                selectedTask: $selectedTask,
+                onExpand: {
+                    withAnimation(.snappy(duration: 0.22)) {
+                        showCompletedInProject = false
+                        showingUnassignedExpanded = true
+                    }
+                },
+                onAddTask: { onNewTask(nil) },
+                onEditProject: {}
+            )
+        case .newProject:
+            newProjectBentoTile
         }
     }
 
@@ -402,7 +450,6 @@ struct BentoWorkspaceView: View {
             .animation(.snappy(duration: 0.22), value: totalToday)
         }
         .padding(16)
-        .frame(minHeight: 168)
         .background(
             RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
                 .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.28) : Color.white.opacity(0.32))
@@ -428,7 +475,7 @@ struct BentoWorkspaceView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .frame(maxWidth: .infinity, minHeight: 168)
+            .frame(maxWidth: .infinity, minHeight: 126)
             .background(
                 RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
                     .strokeBorder(style: StrokeStyle(lineWidth: 1.25, dash: [6, 5]))
@@ -443,9 +490,22 @@ struct BentoWorkspaceView: View {
 
     private func expandedProjectDetail(project: Project?, tasks: [TaskItem]) -> some View {
         let accent = project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+        let allProjectTasks = allTasks.filter { task in
+            if let project { return task.project?.id == project.id }
+            return task.project == nil
+        }
+        let completedTasks = allProjectTasks.filter(\.isCompleted)
+        let totalCount = allProjectTasks.count
+        let completedCount = completedTasks.count
+        let ratio = totalCount > 0 ? Double(completedCount) / Double(totalCount) : 0
+        let percent = Int((ratio * 100).rounded())
+        let now = timerEngine.currentTime
+        let totalTracked = allProjectTasks.reduce(0.0) { $0 + $1.totalDuration(at: timerEngine.isRunning($1) ? now : .now) }
+        let segmentCount = 18
+        let filledSegments = Int((ratio * Double(segmentCount)).rounded())
 
         return ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 12) {
                     Button {
                         withAnimation(.snappy(duration: 0.22)) {
@@ -491,19 +551,129 @@ struct BentoWorkspaceView: View {
                     }
                 }
 
-                if tasks.isEmpty {
+                // 3 Bento Summary Tiles
+                HStack(spacing: 14) {
+                    // 1. Hero Time + Segmented % Tile
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Time Tracked")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.85))
+
+                        Text(TimeFormatting.formatCompact(totalTracked))
+                            .font(.system(size: 28, weight: .light, design: .rounded).monospacedDigit())
+                            .contentTransition(.numericText())
+                            .foregroundStyle(.white)
+
+                        HStack(spacing: 10) {
+                            HStack(spacing: 3) {
+                                ForEach(0..<segmentCount, id: \.self) { idx in
+                                    Capsule()
+                                        .fill(idx < filledSegments ? .white : .white.opacity(0.28))
+                                        .frame(width: 3.5, height: 14)
+                                }
+                            }
+                            Spacer(minLength: 4)
+                            Text("\(percent)%")
+                                .font(.caption2.monospacedDigit().weight(.bold))
+                                .foregroundStyle(themeManager.accentColor)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Capsule().fill(.white))
+                        }
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous).fill(themeManager.accentHeroGradient))
+                    .shadow(color: themeManager.accentColor.opacity(0.22), radius: 10, y: 4)
+
+                    // 2. Task Completion Progress Tile
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Tasks Progress")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text(String(format: "%02d", completedCount))
+                                .font(.system(size: 28, weight: .light, design: .rounded).monospacedDigit())
+                                .contentTransition(.numericText())
+                            Text("/ \(String(format: "%02d", totalCount))")
+                                .font(.system(.callout, design: .rounded).monospacedDigit().weight(.medium))
+                                .foregroundStyle(.secondary)
+                        }
+
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.primary.opacity(0.09))
+                                Capsule()
+                                    .fill(accent)
+                                    .frame(width: ratio > 0 ? max(8, geo.size.width * ratio) : 0)
+                            }
+                        }
+                        .frame(height: 7)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
+                            .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.28) : Color.white.opacity(0.32))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
+                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                    )
+
+                    // 3. Completed / Archive Toggle Tile
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            showCompletedInProject.toggle()
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Completed")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+
+                            Text(String(format: "%02d", completedCount))
+                                .font(.system(size: 28, weight: .light, design: .rounded).monospacedDigit())
+                                .contentTransition(.numericText())
+                                .foregroundStyle(.primary)
+
+                            Text(showCompletedInProject ? "Hide Completed" : "View Completed")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(showCompletedInProject ? .white : .secondary)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(Capsule().fill(showCompletedInProject ? accent : Color.primary.opacity(0.07)))
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
+                                .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.28) : Color.white.opacity(0.32))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
+                                .strokeBorder(showCompletedInProject ? accent.opacity(0.6) : ZeroInUI.hairlineBorder, lineWidth: 1)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                let displayedTasks = showCompletedInProject ? (tasks + completedTasks) : tasks
+                if displayedTasks.isEmpty {
                     ContentUnavailableView {
                         Label("No tasks here", systemImage: "checkmark.circle")
                     } description: {
                         Text("Click + New Task to add one to this project.")
                     }
-                    .frame(maxWidth: .infinity, minHeight: 260)
+                    .frame(maxWidth: .infinity, minHeight: 220)
                 } else {
                     LazyVGrid(
                         columns: [GridItem(.adaptive(minimum: 280, maximum: 380), spacing: 12)],
                         spacing: 12
                     ) {
-                        ForEach(tasks) { task in
+                        ForEach(displayedTasks) { task in
                             BentoTaskChip(
                                 task: task,
                                 accentColor: accent,
@@ -752,7 +922,6 @@ private struct ProjectBentoTile: View {
             Spacer(minLength: 0)
         }
         .padding(15)
-        .frame(minHeight: 168, alignment: .top)
         .background(
             RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
                 .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.28) : Color.white.opacity(0.32))
