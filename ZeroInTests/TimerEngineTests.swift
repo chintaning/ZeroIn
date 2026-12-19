@@ -233,4 +233,51 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertTrue(copy.sessions.isEmpty)
         XCTAssertEqual(copy.totalDuration(at: now), 0, accuracy: 0.01)
     }
+
+    func testArchiveStaleTasksArchivesTasksOlderThan30DaysAndKeepsRecentOnes() throws {
+        let context = persistence.container.mainContext
+        let calendar = Calendar(identifier: .gregorian)
+        let thirtyOneDaysAgo = try XCTUnwrap(calendar.date(byAdding: .day, value: -31, to: now))
+        let tenDaysAgo = try XCTUnwrap(calendar.date(byAdding: .day, value: -10, to: now))
+
+        let staleTask = TaskItem(title: "Old Stale Task", createdAt: thirtyOneDaysAgo)
+        let recentTask = TaskItem(title: "Recent Task", createdAt: tenDaysAgo)
+        let runningOldTask = TaskItem(title: "Running Old Task", createdAt: thirtyOneDaysAgo)
+        context.insert(staleTask)
+        context.insert(recentTask)
+        context.insert(runningOldTask)
+        try context.save()
+
+        engine.play(task: runningOldTask)
+
+        let archivedCount = engine.archiveStaleTasksIfNeeded(calendar: calendar)
+        XCTAssertEqual(archivedCount, 1)
+        XCTAssertTrue(staleTask.isArchived)
+        XCTAssertEqual(staleTask.archivedAt, now)
+        XCTAssertFalse(recentTask.isArchived)
+        XCTAssertNil(recentTask.archivedAt)
+        XCTAssertFalse(runningOldTask.isArchived)
+    }
+
+    func testRestoreFromArchiveMovesTaskBackToMainViewAndPreventsImmediateReArchive() throws {
+        let context = persistence.container.mainContext
+        let calendar = Calendar(identifier: .gregorian)
+        let fortyDaysAgo = try XCTUnwrap(calendar.date(byAdding: .day, value: -40, to: now))
+
+        let staleTask = TaskItem(title: "Restorable Task", createdAt: fortyDaysAgo)
+        context.insert(staleTask)
+        try context.save()
+
+        XCTAssertEqual(engine.archiveStaleTasksIfNeeded(calendar: calendar), 1)
+        XCTAssertTrue(staleTask.isArchived)
+
+        engine.restoreFromArchive(staleTask)
+        XCTAssertFalse(staleTask.isArchived)
+        XCTAssertNil(staleTask.archivedAt)
+        XCTAssertEqual(staleTask.restoredFromArchiveAt, now)
+
+        // Running auto-archive again immediately should keep the restored task in the main view.
+        XCTAssertEqual(engine.archiveStaleTasksIfNeeded(calendar: calendar), 0)
+        XCTAssertFalse(staleTask.isArchived)
+    }
 }

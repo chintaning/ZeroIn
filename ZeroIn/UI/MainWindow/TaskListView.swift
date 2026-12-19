@@ -53,14 +53,15 @@ struct TaskListView: View {
     }
 
     private var baseScopedTasks: [TaskItem] {
+        let activeTasks = allTasks.filter { !$0.isArchived }
         let base: [TaskItem]
         switch scope {
         case .today:
-            base = allTasks.filter { $0.isIncludedInToday }
+            base = activeTasks.filter { $0.isIncludedInToday }
         case .allTasks:
-            base = allTasks
+            base = activeTasks
         case .project(let project):
-            base = allTasks.filter { $0.project?.id == project.id }
+            base = activeTasks.filter { $0.project?.id == project.id }
         }
 
         let trimmedQuery = searchText.trimmingCharacters(in: .whitespacesAndNewlines)

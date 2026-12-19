@@ -1,0 +1,696 @@
+import SwiftData
+import SwiftUI
+
+enum CalendarDisplayMode: String, CaseIterable, Identifiable {
+    case day = "Day"
+    case week = "Week"
+    case month = "Month"
+
+    var id: String { rawValue }
+}
+
+struct TimelineSessionBlock: Identifiable {
+    let id: String
+    let session: TimeSession
+    let task: TaskItem
+    let clippedStart: Date
+    let clippedEnd: Date
+    let startMinuteOfDay: Double
+    let durationMinutes: Double
+    let isRunning: Bool
+}
+
+enum TimelineLayoutHelper {
+    static func clippedBlocks(
+        from sessions: [TimeSession],
+        on day: Date,
+        now: Date = .now,
+        calendar: Calendar = .current
+    ) -> [TimelineSessionBlock] {
+        let dayStart = calendar.startOfDay(for: day)
+        guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) else {
+            return []
+        }
+
+        var blocks: [TimelineSessionBlock] = []
+        for session in sessions {
+            guard let task = session.task else { continue }
+            let rawStart = session.startTime
+            let rawEnd = session.isRunning ? max(rawStart, now) : (session.endTime ?? rawStart)
+            guard rawEnd > dayStart, rawStart < dayEnd else { continue }
+
+            let clippedStart = max(rawStart, dayStart)
+            let clippedEnd = min(rawEnd, dayEnd)
+            let startMinutes = clippedStart.timeIntervalSince(dayStart) / 60.0
+            let durationMinutes = max(0, clippedEnd.timeIntervalSince(clippedStart) / 60.0)
+
+            blocks.append(
+                TimelineSessionBlock(
+                    id: "\(session.id.uuidString)-\(Int(dayStart.timeIntervalSince1970))",
+                    session: session,
+                    task: task,
+                    clippedStart: clippedStart,
+                    clippedEnd: clippedEnd,
+                    startMinuteOfDay: startMinutes,
+                    durationMinutes: durationMinutes,
+                    isRunning: session.isRunning && rawEnd >= dayStart && rawStart < dayEnd
+                )
+            )
+        }
+
+        return blocks.sorted { lhs, rhs in
+            if lhs.startMinuteOfDay != rhs.startMinuteOfDay {
+                return lhs.startMinuteOfDay < rhs.startMinuteOfDay
+            }
+            return lhs.durationMinutes > rhs.durationMinutes
+        }
+    }
+
+    static func weekDays(containing anchorDate: Date, calendar: Calendar = .current) -> [Date] {
+        let start = calendar.dateInterval(of: .weekOfYear, for: anchorDate)?.start
+            ?? calendar.startOfDay(for: anchorDate)
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+}
+
+struct CalendarTimelineView: View {
+    @Environment(TimerEngine.self) private var timerEngine
+    @Environment(ThemeManager.self) private var themeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    @Query(sort: [SortDescriptor(\TimeSession.startTime, order: .forward)])
+    private var allSessions: [TimeSession]
+
+    @Query(sort: [SortDescriptor(\TaskItem.sortOrder), SortDescriptor(\TaskItem.createdAt)])
+    private var allTasks: [TaskItem]
+
+    @Binding var selectedTask: TaskItem?
+
+    @State private var mode: CalendarDisplayMode = .week
+    @State private var anchorDate: Date = Calendar.current.startOfDay(for: .now)
+    @State private var hasScrolledToInitialHour = false
+
+    private let hourHeight: CGFloat = 54
+    private let timeAxisWidth: CGFloat = 52
+
+    private var calendar: Calendar { Calendar.current }
+
+    private var periodTitle: String {
+        switch mode {
+        case .day:
+            return anchorDate.formatted(.dateTime.weekday(.wide).month(.abbreviated).day().year())
+        case .week:
+            let days = TimelineLayoutHelper.weekDays(containing: anchorDate, calendar: calendar)
+            guard let first = days.first, let last = days.last else { return "" }
+            return "\(first.formatted(.dateTime.month(.abbreviated).day())) – \(last.formatted(.dateTime.month(.abbreviated).day().year()))"
+        case .month:
+            return anchorDate.formatted(.dateTime.month(.wide).year())
+        }
+    }
+
+    private var periodTrackedDuration: TimeInterval {
+        let now = timerEngine.currentTime
+        switch mode {
+        case .day:
+            return dayTrackedDuration(for: anchorDate, now: now)
+        case .week:
+            return TimelineLayoutHelper.weekDays(containing: anchorDate, calendar: calendar)
+                .reduce(0) { $0 + dayTrackedDuration(for: $1, now: now) }
+        case .month:
+            guard let interval = calendar.dateInterval(of: .month, for: anchorDate) else { return 0 }
+            var total: TimeInterval = 0
+            var cursor = interval.start
+            while cursor < interval.end {
+                total += dayTrackedDuration(for: cursor, now: now)
+                guard let next = calendar.date(byAdding: .day, value: 1, to: cursor) else { break }
+                cursor = next
+            }
+            return total
+        }
+    }
+
+    private func dayTrackedDuration(for day: Date, now: Date) -> TimeInterval {
+        TimelineLayoutHelper.clippedBlocks(from: allSessions, on: day, now: now, calendar: calendar)
+            .reduce(0) { $0 + $1.clippedEnd.timeIntervalSince($1.clippedStart) }
+    }
+
+    private func dueTasks(on day: Date) -> [TaskItem] {
+        allTasks.filter { task in
+            guard !task.isArchived, !task.isCompleted, let due = task.dueDate else { return false }
+            return calendar.isDate(due, inSameDayAs: day)
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            headerControls
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+
+            Divider().opacity(0.45)
+
+            Group {
+                switch mode {
+                case .day:
+                    dailyTimelineView
+                        .transition(.opacity)
+                case .week:
+                    weeklyTimelineView
+                        .transition(.opacity)
+                case .month:
+                    monthlyCalendarView
+                        .transition(.opacity)
+                }
+            }
+            .animation(.snappy(duration: 0.2), value: mode)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: - Header Controls
+
+    private var headerControls: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 6) {
+                Button {
+                    shiftPeriod(by: -1)
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) {
+                        anchorDate = calendar.startOfDay(for: .now)
+                    }
+                } label: {
+                    Text("Today")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    shiftPeriod(by: 1)
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text(periodTitle)
+                .font(.system(.headline, design: .rounded).weight(.bold))
+
+            if periodTrackedDuration > 0 {
+                Text(TimeFormatting.formatCompact(periodTrackedDuration))
+                    .font(.caption.monospacedDigit().weight(.semibold))
+                    .contentTransition(.numericText())
+                    .foregroundStyle(themeManager.accentColor)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
+                    .background(Capsule().fill(themeManager.accentColor.opacity(0.14)))
+            }
+
+            Spacer()
+
+            // Day / Week / Month switcher
+            HStack(spacing: 2) {
+                ForEach(CalendarDisplayMode.allCases) { item in
+                    let isSelected = mode == item
+                    let pillFill: Color = colorScheme == .dark ? .white : Color(hex: "#111827")
+                    let selectedFG: Color = colorScheme == .dark ? Color(hex: "#111827") : .white
+
+                    Button {
+                        withAnimation(.snappy(duration: 0.18)) {
+                            mode = item
+                        }
+                    } label: {
+                        Text(item.rawValue)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(isSelected ? selectedFG : .secondary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(isSelected ? pillFill : Color.clear))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(3)
+            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        }
+    }
+
+    private func shiftPeriod(by delta: Int) {
+        let component: Calendar.Component
+        switch mode {
+        case .day: component = .day
+        case .week: component = .weekOfYear
+        case .month: component = .month
+        }
+        if let updated = calendar.date(byAdding: component, value: delta, to: anchorDate) {
+            withAnimation(.snappy(duration: 0.2)) {
+                anchorDate = updated
+            }
+        }
+    }
+
+    // MARK: - Daily Timeline (Sessions Only)
+
+    private var dailyTimelineView: some View {
+        let blocks = TimelineLayoutHelper.clippedBlocks(
+            from: allSessions,
+            on: anchorDate,
+            now: timerEngine.currentTime,
+            calendar: calendar
+        )
+        let isToday = calendar.isDateInToday(anchorDate)
+
+        return ScrollViewReader { proxy in
+            ScrollView {
+                HStack(alignment: .top, spacing: 0) {
+                    timeAxisColumn
+
+                    ZStack(alignment: .topLeading) {
+                        hourGridLines(columnCount: 1)
+
+                        if isToday {
+                            currentTimeIndicatorLine
+                        }
+
+                        ForEach(blocks) { block in
+                            timelineBlockCard(block, isCompact: false)
+                                .padding(.horizontal, 10)
+                        }
+
+                        if blocks.isEmpty {
+                            VStack(spacing: 6) {
+                                Image(systemName: "clock.badge.questionmark")
+                                    .font(.title2)
+                                    .foregroundStyle(.tertiary)
+                                Text("No focus sessions logged on this day")
+                                    .font(.callout.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                Text("Press Play on any task to see it grow live on the timeline.")
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, hourHeight * 9)
+                        }
+                    }
+                    .frame(height: hourHeight * 24)
+.frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .padding(.bottom, timerEngine.activeTask != nil ? 76 : 12)
+            }
+            .onAppear {
+                scrollToTargetHour(proxy: proxy)
+            }
+        }
+    }
+
+    // MARK: - Weekly Calendar + Timeline
+
+    private var weeklyTimelineView: some View {
+        let days = TimelineLayoutHelper.weekDays(containing: anchorDate, calendar: calendar)
+        let now = timerEngine.currentTime
+
+        return VStack(spacing: 0) {
+            // Sticky 7-Day Header
+            HStack(spacing: 0) {
+                Color.clear
+                    .frame(width: timeAxisWidth)
+
+                ForEach(days, id: \.self) { day in
+                    let isToday = calendar.isDateInToday(day)
+                    let dayTotal = dayTrackedDuration(for: day, now: now)
+                    let dayDue = dueTasks(on: day)
+
+                    VStack(spacing: 4) {
+                        HStack(spacing: 5) {
+                            Text(day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(isToday ? themeManager.accentColor : .secondary)
+
+                            Text(day.formatted(.dateTime.day()))
+                                .font(.caption.monospacedDigit().weight(.bold))
+                                .foregroundStyle(isToday ? .white : .primary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(isToday ? themeManager.accentColor : Color.clear))
+                        }
+
+                        HStack(spacing: 5) {
+                            if dayTotal > 0 {
+                                Text(TimeFormatting.formatCompact(dayTotal))
+                                    .font(.caption2.monospacedDigit().weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            if !dayDue.isEmpty {
+                                Text("\(dayDue.count) due")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.orange)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(Capsule().fill(Color.orange.opacity(0.14)))
+                            }
+                        }
+                        .frame(height: 15)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            anchorDate = day
+                            mode = .day
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(ZeroInUI.bentoSurface(for: colorScheme))
+
+            Divider().opacity(0.45)
+
+            ScrollViewReader { proxy in
+                ScrollView {
+                    HStack(alignment: .top, spacing: 0) {
+                        timeAxisColumn
+
+                        HStack(alignment: .top, spacing: 0) {
+                            ForEach(days, id: \.self) { day in
+                                let blocks = TimelineLayoutHelper.clippedBlocks(
+                                    from: allSessions,
+                                    on: day,
+                                    now: now,
+                                    calendar: calendar
+                                )
+                                let isToday = calendar.isDateInToday(day)
+
+                                ZStack(alignment: .topLeading) {
+                                    hourGridLines(columnCount: 1)
+
+                                    if isToday {
+                                        currentTimeIndicatorLine
+                                    }
+
+                                    ForEach(blocks) { block in
+                                        timelineBlockCard(block, isCompact: true)
+                                            .padding(.horizontal, 3)
+                                    }
+                                }
+                                .frame(height: hourHeight * 24)
+.frame(maxWidth: .infinity, alignment: .topLeading)
+                                .overlay(alignment: .leading) {
+                                    Rectangle()
+                                        .fill(ZeroInUI.hairlineBorder)
+                                        .frame(width: 1)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .padding(.bottom, timerEngine.activeTask != nil ? 76 : 12)
+                }
+                .onAppear {
+                    scrollToTargetHour(proxy: proxy)
+                }
+            }
+        }
+    }
+
+    // MARK: - Monthly Calendar Overview
+
+    private var monthlyCalendarView: some View {
+        let gridDays = monthGridDates(for: anchorDate)
+        let weekdaySymbols = orderedWeekdaySymbols()
+        let now = timerEngine.currentTime
+
+        return ScrollView {
+            VStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    ForEach(weekdaySymbols, id: \.self) { symbol in
+                        Text(symbol.uppercased())
+                            .font(.caption2.weight(.bold))
+                            .tracking(0.8)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 7),
+                    spacing: 8
+                ) {
+                    ForEach(Array(gridDays.enumerated()), id: \.offset) { _, day in
+                        if let day {
+                            let isToday = calendar.isDateInToday(day)
+                            let blocks = TimelineLayoutHelper.clippedBlocks(from: allSessions, on: day, now: now, calendar: calendar)
+                            let total = blocks.reduce(0.0) { $0 + $1.clippedEnd.timeIntervalSince($1.clippedStart) }
+                            let due = dueTasks(on: day)
+
+                            Button {
+                                withAnimation(.snappy(duration: 0.2)) {
+                                    anchorDate = day
+                                    mode = .day
+                                }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
+                                        Text(day.formatted(.dateTime.day()))
+                                            .font(.caption.monospacedDigit().weight(.bold))
+                                            .foregroundStyle(isToday ? .white : .primary)
+                                            .padding(.horizontal, isToday ? 6 : 0)
+                                            .padding(.vertical, isToday ? 2 : 0)
+                                            .background(Capsule().fill(isToday ? themeManager.accentColor : Color.clear))
+
+                                        Spacer()
+
+                                        if !due.isEmpty {
+                                            Text("\(due.count) due")
+                                                .font(.system(size: 9, weight: .semibold))
+                                                .foregroundStyle(.orange)
+                                        }
+                                    }
+
+                                    Spacer(minLength: 0)
+
+                                    if total > 0 {
+                                        Text(TimeFormatting.formatCompact(total))
+                                            .font(.caption2.monospacedDigit().weight(.semibold))
+                                            .foregroundStyle(themeManager.accentColor)
+                                    }
+
+                                    if !blocks.isEmpty {
+                                        HStack(spacing: 3) {
+                                            ForEach(blocks.prefix(4)) { block in
+                                                let color = block.task.project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+                                                Capsule()
+                                                    .fill(color)
+                                                    .frame(height: 4)
+                                            }
+                                        }
+                                    }
+                                }
+                                .padding(10)
+                                .frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.32) : Color.white.opacity(0.40))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(isToday ? themeManager.accentColor.opacity(0.75) : ZeroInUI.hairlineBorder, lineWidth: isToday ? 1.5 : 1)
+                                )
+                                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            Color.clear
+                                .frame(minHeight: 82)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .padding(.bottom, timerEngine.activeTask != nil ? 90 : 24)
+        }
+    }
+
+    // MARK: - Timeline Building Blocks
+
+    private var timeAxisColumn: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<24, id: \.self) { hour in
+                Text(formatHourLabel(hour))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.tertiary)
+                    .frame(width: timeAxisWidth, height: hourHeight, alignment: .topTrailing)
+                    .padding(.trailing, 8)
+                    .offset(y: -6)
+                    .id("hour-\(hour)")
+            }
+        }
+    }
+
+    private func hourGridLines(columnCount: Int) -> some View {
+        VStack(spacing: 0) {
+            ForEach(0..<24, id: \.self) { _ in
+                VStack(spacing: 0) {
+                    Rectangle()
+                        .fill(ZeroInUI.hairlineBorder)
+                        .frame(height: 1)
+                    Spacer()
+                }
+                .frame(height: hourHeight)
+            }
+        }
+    }
+
+    private var currentTimeIndicatorLine: some View {
+        let now = timerEngine.currentTime
+        let dayStart = calendar.startOfDay(for: now)
+        let minutes = now.timeIntervalSince(dayStart) / 60.0
+        let offsetY = CGFloat(minutes / 60.0) * hourHeight
+
+        return HStack(spacing: 0) {
+            Circle()
+                .fill(themeManager.accentColor)
+                .frame(width: 7, height: 7)
+            Rectangle()
+                .fill(themeManager.accentColor)
+                .frame(height: 1.5)
+        }
+        .offset(x: -3.5, y: offsetY - 3.5)
+    }
+
+    private func timelineBlockCard(_ block: TimelineSessionBlock, isCompact: Bool) -> some View {
+        let color = block.task.project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+        let topOffset = CGFloat(block.startMinuteOfDay / 60.0) * hourHeight
+        let rawHeight = CGFloat(block.durationMinutes / 60.0) * hourHeight
+        let blockHeight = max(isCompact ? 20 : 24, rawHeight)
+        let elapsedSeconds = block.clippedEnd.timeIntervalSince(block.clippedStart)
+
+        return Button {
+            withAnimation(.snappy(duration: 0.2)) {
+                selectedTask = block.task
+            }
+        } label: {
+            HStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(color)
+                    .frame(width: 3)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 4) {
+                        if block.isRunning {
+                            Circle()
+                                .fill(color)
+                                .frame(width: 5, height: 5)
+                        }
+                        Text(block.task.title)
+                            .font(.system(isCompact ? .caption2 : .caption, design: .rounded).weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                    }
+
+                    if blockHeight >= 34 {
+                        Text("\(block.clippedStart.formatted(date: .omitted, time: .shortened)) · \(TimeFormatting.formatCompact(elapsedSeconds))")
+                            .font(.system(size: 10, design: .rounded).monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer(minLength: 0)
+
+                if !isCompact && blockHeight < 34 {
+                    Text(TimeFormatting.formatCompact(elapsedSeconds))
+                        .font(.caption2.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(color)
+                }
+            }
+            .padding(.horizontal, isCompact ? 5 : 8)
+            .padding(.vertical, 3)
+            .frame(height: blockHeight)
+.frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(color.opacity(block.isRunning ? 0.26 : 0.16))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(color.opacity(block.isRunning ? 0.85 : 0.45), lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .offset(y: topOffset)
+    }
+
+    private func scrollToTargetHour(proxy: ScrollViewProxy) {
+        guard !hasScrolledToInitialHour else { return }
+        hasScrolledToInitialHour = true
+        let currentHour = calendar.component(.hour, from: .now)
+        let targetHour = max(0, min(18, currentHour > 6 ? currentHour - 1 : 8))
+        DispatchQueue.main.async {
+            proxy.scrollTo("hour-\(targetHour)", anchor: .top)
+        }
+    }
+
+    private func formatHourLabel(_ hour: Int) -> String {
+        let date = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: .now) ?? .now
+        return date.formatted(.dateTime.hour())
+    }
+
+    private func orderedWeekdaySymbols() -> [String] {
+        let symbols = calendar.shortWeekdaySymbols
+        let firstWeekdayIndex = max(0, calendar.firstWeekday - 1)
+        return Array(symbols[firstWeekdayIndex...] + symbols[..<firstWeekdayIndex])
+    }
+
+    private func monthGridDates(for monthDate: Date) -> [Date?] {
+        guard let monthInterval = calendar.dateInterval(of: .month, for: monthDate),
+              let dayRange = calendar.range(of: .day, in: .month, for: monthDate) else {
+            return []
+        }
+
+        let firstWeekdayOfMonth = calendar.component(.weekday, from: monthInterval.start)
+        let leadingEmpty = (firstWeekdayOfMonth - calendar.firstWeekday + 7) % 7
+
+        var cells: [Date?] = Array(repeating: nil, count: leadingEmpty)
+        for day in dayRange {
+            if let date = calendar.date(byAdding: .day, value: day - 1, to: monthInterval.start) {
+                cells.append(date)
+            }
+        }
+        while cells.count % 7 != 0 {
+            cells.append(nil)
+        }
+        return cells
+    }
+}

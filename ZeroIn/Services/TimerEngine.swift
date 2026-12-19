@@ -161,6 +161,46 @@ final class TimerEngine {
         clearHeartbeat()
     }
 
+    /// Moves any non-archived, non-running tasks whose latest activity is older than 30 days into the archive.
+    @discardableResult
+    func archiveStaleTasksIfNeeded(calendar: Calendar = .current) -> Int {
+        let now = dateProvider()
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate { !$0.isArchived }
+        )
+        guard let tasks = try? modelContext.fetch(descriptor), !tasks.isEmpty else {
+            return 0
+        }
+
+        var archivedCount = 0
+        for task in tasks where task.shouldAutoArchive(relativeTo: now, calendar: calendar) {
+            task.isArchived = true
+            task.archivedAt = now
+            archivedCount += 1
+        }
+
+        if archivedCount > 0 {
+            saveContext()
+        }
+        return archivedCount
+    }
+
+    func archiveTask(_ task: TaskItem) {
+        if isRunning(task) {
+            pause()
+        }
+        task.isArchived = true
+        task.archivedAt = dateProvider()
+        saveContext()
+    }
+
+    func restoreFromArchive(_ task: TaskItem) {
+        task.isArchived = false
+        task.archivedAt = nil
+        task.restoredFromArchiveAt = dateProvider()
+        saveContext()
+    }
+
     func play(task: TaskItem) {
         if activeTask?.id == task.id, activeSession != nil {
             return

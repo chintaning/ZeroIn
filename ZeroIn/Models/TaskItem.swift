@@ -83,6 +83,9 @@ final class TaskItem {
     var isToday: Bool
     var sortOrder: Int
     var createdAt: Date
+    var isArchived: Bool = false
+    var archivedAt: Date? = nil
+    var restoredFromArchiveAt: Date? = nil
     var project: Project?
 
     @Relationship(deleteRule: .cascade, inverse: \TimeSession.task)
@@ -100,6 +103,9 @@ final class TaskItem {
         isToday: Bool = false,
         sortOrder: Int = 0,
         createdAt: Date = .now,
+        isArchived: Bool = false,
+        archivedAt: Date? = nil,
+        restoredFromArchiveAt: Date? = nil,
         project: Project? = nil
     ) {
         let resolvedStatus = status ?? (isCompleted ? .done : .todo)
@@ -114,6 +120,9 @@ final class TaskItem {
         self.isToday = isToday
         self.sortOrder = sortOrder
         self.createdAt = createdAt
+        self.isArchived = isArchived
+        self.archivedAt = archivedAt
+        self.restoredFromArchiveAt = restoredFromArchiveAt
         self.project = project
     }
 
@@ -159,5 +168,21 @@ final class TaskItem {
 
     func totalDuration(at referenceDate: Date = .now) -> TimeInterval {
         sessions.reduce(0) { $0 + $1.elapsedDuration(at: referenceDate) }
+    }
+
+    var latestActivityDateForArchive: Date {
+        let latestSessionDate = sessions.compactMap { $0.endTime ?? $0.startTime }.max() ?? .distantPast
+        return max(
+            createdAt,
+            completedAt ?? .distantPast,
+            restoredFromArchiveAt ?? .distantPast,
+            latestSessionDate
+        )
+    }
+
+    func shouldAutoArchive(relativeTo now: Date = .now, calendar: Calendar = .current) -> Bool {
+        guard !isArchived, activeSession == nil else { return false }
+        guard let cutoff = calendar.date(byAdding: .day, value: -30, to: now) else { return false }
+        return latestActivityDateForArchive < cutoff
     }
 }

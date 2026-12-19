@@ -15,7 +15,7 @@ struct MenuBarPopoverView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     @Query(
-        filter: #Predicate<TaskItem> { !$0.isCompleted },
+        filter: #Predicate<TaskItem> { !$0.isCompleted && !$0.isArchived },
         sort: [SortDescriptor(\TaskItem.sortOrder), SortDescriptor(\TaskItem.createdAt)]
     )
     private var incompleteTasks: [TaskItem]

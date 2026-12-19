@@ -28,6 +28,7 @@
 		90EDECC3F83C9B403737FFB0 /* KanbanBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B83DE507DEC80A83A2F37F67 /* KanbanBoardView.swift */; };
 		DEE5A1A858B214ACA60ECAF2 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38CD9D62F3C91307C9F2C2FE /* MainWindowView.swift */; };
 		4203ED85961D9EA959ADF577 /* BentoWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0C9357A32B0553C031E5D73 /* BentoWorkspaceView.swift */; };
+		27BA8B28F13FA9A9360DEB42 /* CalendarTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4607C4DACE3569B6DA84A2C /* CalendarTimelineView.swift */; };
 		4D43EBA28CE25F33B3A63ADC /* NewTaskSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1AA3A7F372A72746E1928B5 /* NewTaskSheetView.swift */; };
 		7907ABB5CF9145ADC095BAC8 /* ProjectSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D03983CD32A5AE2BB3D1287 /* ProjectSheetView.swift */; };
 		B299EF8E62B40B0BDAA0BA96 /* SessionEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F2A58E0A497D6CAADF73FFE /* SessionEditorSheet.swift */; };
@@ -42,6 +43,7 @@
 		FD0536AFBF8132F9E602C5DE /* TimerEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93E61C20869C80D4FC099E10 /* TimerEngineTests.swift */; };
 		D3EE9FA037CBE66AB92C61F5 /* UpdateServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4201393F52D81D46226282DB /* UpdateServiceTests.swift */; };
 		3FE88E1A460FBEF960E31BF8 /* NotificationServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F880027D15FA4EF96F271C77 /* NotificationServiceTests.swift */; };
+		8CD06BB60BAC482D092057D7 /* CalendarTimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3FD24552BF96B66435233BA /* CalendarTimelineTests.swift */; };
 /* End PBXBuildFile section */
 /* Begin PBXContainerItemProxy section */
 		310D6E7E8B0D081817CB2F56 /* PBXContainerItemProxy */ = {
@@ -77,6 +79,7 @@
 		B83DE507DEC80A83A2F37F67 /* KanbanBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanbanBoardView.swift; sourceTree = "<group>"; };
 		38CD9D62F3C91307C9F2C2FE /* MainWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowView.swift; sourceTree = "<group>"; };
 		D0C9357A32B0553C031E5D73 /* BentoWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BentoWorkspaceView.swift; sourceTree = "<group>"; };
+		D4607C4DACE3569B6DA84A2C /* CalendarTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarTimelineView.swift; sourceTree = "<group>"; };
 		D1AA3A7F372A72746E1928B5 /* NewTaskSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewTaskSheetView.swift; sourceTree = "<group>"; };
 		6D03983CD32A5AE2BB3D1287 /* ProjectSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectSheetView.swift; sourceTree = "<group>"; };
 		2F2A58E0A497D6CAADF73FFE /* SessionEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionEditorSheet.swift; sourceTree = "<group>"; };
@@ -90,6 +93,7 @@
 		93E61C20869C80D4FC099E10 /* TimerEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerEngineTests.swift; sourceTree = "<group>"; };
 		4201393F52D81D46226282DB /* UpdateServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateServiceTests.swift; sourceTree = "<group>"; };
 		F880027D15FA4EF96F271C77 /* NotificationServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationServiceTests.swift; sourceTree = "<group>"; };
+		F3FD24552BF96B66435233BA /* CalendarTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarTimelineTests.swift; sourceTree = "<group>"; };
 		D8CA71352C0B8E832AD0D04F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		EFC24D91D60F0F0B5291039D /* ZeroIn.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ZeroIn.entitlements; sourceTree = "<group>"; };
 		9BB64FD19ED26E8CD21BD076 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -204,6 +208,7 @@
 				B83DE507DEC80A83A2F37F67 /* KanbanBoardView.swift */,
 				38CD9D62F3C91307C9F2C2FE /* MainWindowView.swift */,
 				D0C9357A32B0553C031E5D73 /* BentoWorkspaceView.swift */,
+				D4607C4DACE3569B6DA84A2C /* CalendarTimelineView.swift */,
 				D1AA3A7F372A72746E1928B5 /* NewTaskSheetView.swift */,
 				6D03983CD32A5AE2BB3D1287 /* ProjectSheetView.swift */,
 				2F2A58E0A497D6CAADF73FFE /* SessionEditorSheet.swift */,
@@ -224,6 +229,7 @@
 				93E61C20869C80D4FC099E10 /* TimerEngineTests.swift */,
 				4201393F52D81D46226282DB /* UpdateServiceTests.swift */,
 				F880027D15FA4EF96F271C77 /* NotificationServiceTests.swift */,
+				F3FD24552BF96B66435233BA /* CalendarTimelineTests.swift */,
 			);
 			path = ZeroInTests;
 			sourceTree = "<group>";
@@ -345,6 +351,7 @@
 				90EDECC3F83C9B403737FFB0 /* KanbanBoardView.swift in Sources */,
 				DEE5A1A858B214ACA60ECAF2 /* MainWindowView.swift in Sources */,
 				4203ED85961D9EA959ADF577 /* BentoWorkspaceView.swift in Sources */,
+				27BA8B28F13FA9A9360DEB42 /* CalendarTimelineView.swift in Sources */,
 				4D43EBA28CE25F33B3A63ADC /* NewTaskSheetView.swift in Sources */,
 				7907ABB5CF9145ADC095BAC8 /* ProjectSheetView.swift in Sources */,
 				B299EF8E62B40B0BDAA0BA96 /* SessionEditorSheet.swift in Sources */,
@@ -365,6 +372,7 @@
 				FD0536AFBF8132F9E602C5DE /* TimerEngineTests.swift in Sources */,
 				D3EE9FA037CBE66AB92C61F5 /* UpdateServiceTests.swift in Sources */,
 				3FE88E1A460FBEF960E31BF8 /* NotificationServiceTests.swift in Sources */,
+				8CD06BB60BAC482D092057D7 /* CalendarTimelineTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

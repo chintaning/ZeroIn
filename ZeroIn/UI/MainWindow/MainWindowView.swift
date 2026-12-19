@@ -30,7 +30,7 @@ struct MainWindowView: View {
     @Query(sort: [SortDescriptor(\Project.sortOrder), SortDescriptor(\Project.createdAt)])
     private var projects: [Project]
 
-    @Query(filter: #Predicate<TaskItem> { !$0.isCompleted })
+    @Query(filter: #Predicate<TaskItem> { !$0.isCompleted && !$0.isArchived })
     private var incompleteTasks: [TaskItem]
 
     @State private var selection: SidebarDestination? = .today

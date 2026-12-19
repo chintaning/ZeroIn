@@ -4,6 +4,7 @@ import SwiftUI
 enum BentoWorkspaceTab: String, CaseIterable, Identifiable {
     case allProjects = "Projects"
     case focusToday = "Focus Today"
+    case calendar = "Calendar"
     case history = "History"
 
     var id: String { rawValue }
@@ -48,11 +49,12 @@ struct BentoWorkspaceView: View {
     }
 
     private var incompleteTasks: [TaskItem] {
-        allTasks.filter { !$0.isCompleted }
+        allTasks.filter { !$0.isCompleted && !$0.isArchived }
     }
 
     private func taskCounts(for project: Project?) -> (completed: Int, total: Int) {
         let base = allTasks.filter { task in
+            guard !task.isArchived else { return false }
             if let project {
                 return task.project?.id == project.id
             } else {
@@ -121,6 +123,9 @@ struct BentoWorkspaceView: View {
                 Group {
                     if activeTab == .history {
                         HistoryView(showSidebarToggle: false)
+                            .transition(.opacity)
+                    } else if activeTab == .calendar {
+                        CalendarTimelineView(selectedTask: $selectedTask)
                             .transition(.opacity)
                     } else if let project = expandedProject {
                         expandedProjectDetail(project: project, tasks: tasks(for: project))
@@ -200,7 +205,7 @@ struct BentoWorkspaceView: View {
             Spacer(minLength: 8)
 
             // Search Pill
-            if activeTab != .history {
+            if activeTab != .history && activeTab != .calendar {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .font(.caption.weight(.semibold))
@@ -307,7 +312,7 @@ struct BentoWorkspaceView: View {
 
     private var visibleGridItems: [BentoGridItem] {
         var items: [BentoGridItem] = []
-        if activeTab == .focusToday || allTasks.contains(where: { $0.isIncludedInToday }) {
+        if activeTab == .focusToday || allTasks.contains(where: { !$0.isArchived && $0.isIncludedInToday }) {
             items.append(.todayPulse)
         }
         for project in activeProjects {
@@ -395,7 +400,7 @@ struct BentoWorkspaceView: View {
     }
 
     private var todayPulseTile: some View {
-        let todayTasks = allTasks.filter { $0.isIncludedInToday }
+        let todayTasks = allTasks.filter { !$0.isArchived && $0.isIncludedInToday }
         let completedToday = todayTasks.filter(\.isCompleted).count
         let totalToday = todayTasks.count
         let ratio = totalToday > 0 ? Double(completedToday) / Double(totalToday) : 0
@@ -497,6 +502,7 @@ struct BentoWorkspaceView: View {
     private func expandedProjectDetail(project: Project?, tasks: [TaskItem]) -> some View {
         let accent = project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
         let allProjectTasks = allTasks.filter { task in
+            guard !task.isArchived else { return false }
             if let project { return task.project?.id == project.id }
             return task.project == nil
         }

@@ -21,6 +21,7 @@ struct ZeroInApp: App {
             notificationService: NotificationService.shared
         )
         engine.recoverOrphanSessionsIfNeeded()
+        engine.archiveStaleTasksIfNeeded()
         _timerEngine = State(initialValue: engine)
     }
 

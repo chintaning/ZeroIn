@@ -109,7 +109,7 @@ struct HistoryView: View {
             if !matchesStatusFilter(task) { return false }
 
             if let start = interval.start, let end = interval.end {
-                let referenceDate = task.completedAt ?? task.createdAt
+                let referenceDate = task.archivedAt ?? task.completedAt ?? task.createdAt
                 let hasSessionInRange = task.sessions.contains { $0.startTime >= start && $0.startTime < end }
                 let taskInRange = referenceDate >= start && referenceDate < end
                 if !hasSessionInRange && !taskInRange { return false }
@@ -780,12 +780,42 @@ struct HistoryView: View {
                                         Text("•")
                                         Text("Done \(completedAt.formatted(date: .abbreviated, time: .shortened))")
                                     }
+
+                                    if task.isArchived {
+                                        Text("•")
+                                        Label("Archived", systemImage: "archivebox.fill")
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(.orange)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(Capsule().fill(Color.orange.opacity(0.14)))
+                                    }
                                 }
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             }
 
                             Spacer()
+
+                            if task.isArchived {
+                                Button {
+                                    withAnimation(.snappy(duration: 0.22)) {
+                                        timerEngine.restoreFromArchive(task)
+                                    }
+                                } label: {
+                                    Label("Move to Main", systemImage: "arrow.uturn.backward")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(themeManager.accentColor)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(
+                                            Capsule()
+                                                .fill(themeManager.accentColor.opacity(0.14))
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                                .help("Move task back to the main view")
+                            }
 
                             let isRunning = timerEngine.isRunning(task)
                             let duration = task.totalDuration(at: isRunning ? timerEngine.currentTime : .now)
@@ -817,6 +847,25 @@ struct HistoryView: View {
                             RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                                 .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
                         )
+                        .contextMenu {
+                            if task.isArchived {
+                                Button {
+                                    withAnimation(.snappy(duration: 0.22)) {
+                                        timerEngine.restoreFromArchive(task)
+                                    }
+                                } label: {
+                                    Label("Move to Main View", systemImage: "arrow.uturn.backward")
+                                }
+                            } else {
+                                Button {
+                                    withAnimation(.snappy(duration: 0.22)) {
+                                        timerEngine.archiveTask(task)
+                                    }
+                                } label: {
+                                    Label("Move to Archive", systemImage: "archivebox")
+                                }
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
