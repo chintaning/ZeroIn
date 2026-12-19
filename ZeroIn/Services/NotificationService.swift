@@ -73,6 +73,8 @@ final class NotificationService: MilestoneScheduling {
     private var hasRequestedAuthorization = false
     private var modelSaveObserver: NSObjectProtocol?
     private var digestRefreshTask: Task<Void, Never>?
+    private var milestoneScheduleTask: Task<Void, Never>?
+    private var digestScheduleTask: Task<Void, Never>?
 
     private nonisolated static let identifierPrefix = "zeroin.milestone."
     private nonisolated static let pomodoroPrefix = "zeroin.pomodoro."
@@ -160,17 +162,13 @@ final class NotificationService: MilestoneScheduling {
     }
 
     func scheduleMilestones(for taskTitle: String, sessionID: UUID) {
-        cancelMilestones()
-
         guard isAppBundle else { return }
-        let intervals = currentMode.milestoneIntervals(customMinutes: customMinutes)
-        guard !intervals.isEmpty else { return }
 
-        let center = UNUserNotificationCenter.current()
+        let intervals = currentMode.milestoneIntervals(customMinutes: customMinutes)
         let cleanedTitle = taskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         let displayTitle = cleanedTitle.isEmpty ? "Current Task" : cleanedTitle
 
-        for (index, seconds) in intervals.enumerated() {
+        let newRequests: [UNNotificationRequest] = intervals.enumerated().map { index, seconds in
             let content = UNMutableNotificationContent()
             content.title = "ZeroIn · \(formatMilestoneTitle(seconds))"
             content.body = "You've been focused on \"\(displayTitle)\" for \(TimeFormatting.formatCompact(seconds))."
@@ -178,8 +176,23 @@ final class NotificationService: MilestoneScheduling {
 
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
             let identifier = "\(Self.identifierPrefix)\(sessionID.uuidString).\(index)"
-            let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
-            center.add(request)
+            return UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
+        }
+
+        let previousTask = milestoneScheduleTask
+        milestoneScheduleTask = Task {
+            await previousTask?.value
+            let center = UNUserNotificationCenter.current()
+            let pending = await center.pendingNotificationRequests()
+            let oldIDs = pending
+                .map(\.identifier)
+                .filter { $0.hasPrefix(Self.identifierPrefix) || $0.hasPrefix(Self.pomodoroPrefix) }
+            if !oldIDs.isEmpty {
+                center.removePendingNotificationRequests(withIdentifiers: oldIDs)
+            }
+            for request in newRequests {
+                try? await center.add(request)
+            }
         }
     }
 
@@ -202,8 +215,10 @@ final class NotificationService: MilestoneScheduling {
 
     func cancelMilestones() {
         guard isAppBundle else { return }
-        let center = UNUserNotificationCenter.current()
-        Task {
+        let previousTask = milestoneScheduleTask
+        milestoneScheduleTask = Task {
+            await previousTask?.value
+            let center = UNUserNotificationCenter.current()
             let requests = await center.pendingNotificationRequests()
             let ids = requests
                 .map(\.identifier)
@@ -211,6 +226,36 @@ final class NotificationService: MilestoneScheduling {
             if !ids.isEmpty {
                 center.removePendingNotificationRequests(withIdentifiers: ids)
             }
+        }
+    }
+
+    func sendTestNotification() {
+        guard isAppBundle else { return }
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let settings = await center.notificationSettings()
+            if settings.authorizationStatus == .notDetermined {
+                _ = try? await center.requestAuthorization(options: [.alert, .sound])
+            }
+            let updated = await center.notificationSettings()
+            authorizationStatus = updated.authorizationStatus
+            guard updated.authorizationStatus == .authorized
+                    || updated.authorizationStatus == .provisional else {
+                return
+            }
+
+            let content = UNMutableNotificationContent()
+            content.title = "ZeroIn · Test Notification"
+            content.body = "Notifications are enabled and working properly."
+            content.sound = .default
+
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+            let request = UNNotificationRequest(
+                identifier: "zeroin.test.\(UUID().uuidString)",
+                content: content,
+                trigger: trigger
+            )
+            try? await center.add(request)
         }
     }
 
@@ -251,12 +296,14 @@ final class NotificationService: MilestoneScheduling {
     }
 
     func scheduleMorningDigest(tasks: [TaskItem], now: Date = .now, calendar: Calendar = .current) {
-        cancelMorningDigest()
-        guard isAppBundle, morningDigestEnabled else { return }
+        guard isAppBundle else { return }
+        guard morningDigestEnabled else {
+            cancelMorningDigest()
+            return
+        }
 
         requestAuthorizationIfNeeded()
 
-        let center = UNUserNotificationCenter.current()
         let fireDates = Self.upcomingDigestFireDates(
             hour: morningDigestHour,
             minute: morningDigestMinute,
@@ -269,6 +316,7 @@ final class NotificationService: MilestoneScheduling {
         dayFormatter.calendar = calendar
         dayFormatter.dateFormat = "yyyy-MM-dd"
 
+        var newRequests: [UNNotificationRequest] = []
         for fireDate in fireDates {
             guard let digest = Self.buildMorningDigestContent(tasks: tasks, on: fireDate, calendar: calendar) else {
                 continue
@@ -282,14 +330,32 @@ final class NotificationService: MilestoneScheduling {
             let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate)
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
             let identifier = "\(Self.morningDigestPrefix)\(dayFormatter.string(from: fireDate))"
-            center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+            newRequests.append(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+        }
+
+        let previousTask = digestScheduleTask
+        digestScheduleTask = Task {
+            await previousTask?.value
+            let center = UNUserNotificationCenter.current()
+            let pending = await center.pendingNotificationRequests()
+            let oldIDs = pending
+                .map(\.identifier)
+                .filter { $0.hasPrefix(Self.morningDigestPrefix) }
+            if !oldIDs.isEmpty {
+                center.removePendingNotificationRequests(withIdentifiers: oldIDs)
+            }
+            for request in newRequests {
+                try? await center.add(request)
+            }
         }
     }
 
     func cancelMorningDigest() {
         guard isAppBundle else { return }
-        let center = UNUserNotificationCenter.current()
-        Task {
+        let previousTask = digestScheduleTask
+        digestScheduleTask = Task {
+            await previousTask?.value
+            let center = UNUserNotificationCenter.current()
             let requests = await center.pendingNotificationRequests()
             let ids = requests
                 .map(\.identifier)

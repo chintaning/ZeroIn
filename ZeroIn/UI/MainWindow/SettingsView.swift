@@ -96,6 +96,11 @@ struct SettingsView: View {
                             notificationService.requestAuthorizationIfNeeded()
                         }
                         .controlSize(.small)
+                    } else {
+                        Button("Send Test") {
+                            notificationService.sendTestNotification()
+                        }
+                        .controlSize(.small)
                     }
                 }
 
