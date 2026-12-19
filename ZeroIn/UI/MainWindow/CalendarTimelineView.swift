@@ -340,7 +340,7 @@ struct CalendarTimelineView: View {
             // Sticky 7-Day Header
             HStack(spacing: 0) {
                 Color.clear
-                    .frame(width: timeAxisWidth)
+                    .frame(width: timeAxisWidth, height: 1)
 
                 ForEach(days, id: \.self) { day in
                     let isToday = calendar.isDateInToday(day)
@@ -653,11 +653,9 @@ struct CalendarTimelineView: View {
     }
 
     private func scrollToTargetHour(proxy: ScrollViewProxy) {
-        guard !hasScrolledToInitialHour else { return }
-        hasScrolledToInitialHour = true
         let currentHour = calendar.component(.hour, from: .now)
-        let targetHour = max(0, min(18, currentHour > 6 ? currentHour - 1 : 8))
-        DispatchQueue.main.async {
+        let targetHour = max(0, min(18, currentHour > 6 ? currentHour - 2 : 8))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             proxy.scrollTo("hour-\(targetHour)", anchor: .top)
         }
     }
