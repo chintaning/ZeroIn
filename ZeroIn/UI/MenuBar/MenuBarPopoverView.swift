@@ -132,11 +132,10 @@ struct MenuBarPopoverView: View {
         VStack(spacing: 0) {
             Color.clear.frame(height: arrowHeight)
 
-            topHeaderSection
+            topHeaderBar
                 .padding(.horizontal, 14)
                 .padding(.top, 12)
                 .padding(.bottom, 10)
-                .animation(.snappy(duration: 0.22), value: timerEngine.activeTask?.id)
 
             quickAddBar
                 .padding(.horizontal, 14)
@@ -219,7 +218,16 @@ struct MenuBarPopoverView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .transition(.opacity)
             }
+
+            if let activeTask = timerEngine.activeTask {
+                activeFocusHeroCard(for: activeTask)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+                    .padding(.bottom, 4)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
+        .animation(.snappy(duration: 0.22), value: timerEngine.activeTask?.id)
         .frame(width: 360, height: 460)
         .padding(.bottom, 6)
         .background(AmbientBoardBackground(gradientEndRadius: 220, bottomOpacityScale: 0.72))
@@ -235,9 +243,7 @@ struct MenuBarPopoverView: View {
         }
     }
 
-    @ViewBuilder
-    private var topHeaderSection: some View {
-        if let activeTask = timerEngine.activeTask {
+    private func activeFocusHeroCard(for activeTask: TaskItem) -> some View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
@@ -323,8 +329,9 @@ struct MenuBarPopoverView: View {
                 RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                     .fill(themeManager.accentHeroGradient)
             )
-            .transition(.move(edge: .top).combined(with: .opacity))
-        } else {
+    }
+
+    private var topHeaderBar: some View {
             HStack(spacing: 8) {
                 Text("Tasks")
                     .font(.system(.headline, design: .rounded).weight(.bold))
@@ -363,7 +370,6 @@ struct MenuBarPopoverView: View {
                 .buttonStyle(.plain)
                 .help("Open ZeroIn Board (⌘0)")
             }
-        }
     }
 
     private var quickAddBar: some View {

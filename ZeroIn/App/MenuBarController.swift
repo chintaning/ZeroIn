@@ -128,10 +128,11 @@ final class MenuBarController: NSObject {
                 ? timerEngine.pomodoroRemaining
                 : timerEngine.activeTaskCumulativeElapsed
             let timeText = TimeFormatting.formatClock(elapsed)
+            let pillColor = activeTask.project.map { NSColor(Color(hex: $0.colorHex)) } ?? NSColor(themeManager.accentColor)
             let pillImage = renderMenuBarPillImage(
                 title: activeTask.title,
                 timeText: timeText,
-                accentColor: NSColor(themeManager.accentColor)
+                accentColor: pillColor
             )
             button.attributedTitle = NSAttributedString(string: "")
             button.image = pillImage

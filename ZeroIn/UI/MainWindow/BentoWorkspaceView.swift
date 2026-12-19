@@ -695,7 +695,7 @@ struct BentoWorkspaceView: View {
     private func nowFocusingDock(for activeTask: TaskItem) -> some View {
         let accent = activeTask.project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
 
-        return HStack(spacing: 14) {
+        return HStack(spacing: 12) {
             ZStack {
                 Circle()
                     .fill(.white.opacity(0.45))
@@ -723,16 +723,16 @@ struct BentoWorkspaceView: View {
                 selectedTask = activeTask
             }
 
-            Divider()
-                .frame(height: 22)
-                .overlay(.white.opacity(0.25))
+            Rectangle()
+                .fill(.white.opacity(0.22))
+                .frame(width: 1, height: 20)
 
             Text(TimeFormatting.formatClock(
                 timerEngine.focusMode == .pomodoro
                     ? timerEngine.pomodoroRemaining
                     : timerEngine.activeTaskCumulativeElapsed
             ))
-            .font(.system(size: 18, weight: .semibold, design: .rounded).monospacedDigit())
+            .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
             .contentTransition(.numericText())
             .foregroundStyle(.white)
 
@@ -764,9 +764,18 @@ struct BentoWorkspaceView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(Capsule().fill(themeManager.accentHeroGradient))
+        .padding(.leading, 14)
+        .padding(.trailing, 9)
+        .padding(.vertical, 8)
+        .background(
+            Capsule().fill(
+                LinearGradient(
+                    colors: [accent, accent.opacity(0.85)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+        )
         .overlay(Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 1))
         .shadow(color: .black.opacity(0.24), radius: 14, y: 6)
     }
