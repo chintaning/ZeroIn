@@ -52,8 +52,8 @@ final class ThemeManager {
         static let appearanceMode = "zeroin.theme.appearanceMode"
     }
 
-    static let purpleHex = "#7C3AED"
-    static let purpleLightHex = "#9333EA"
+    static let purpleHex = "#9B82F7"
+    static let purpleLightHex = "#AC96F9"
 
     private let userDefaults: UserDefaults
 
@@ -80,7 +80,7 @@ final class ThemeManager {
 
     var accentHeroGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(hex: "#7C3AED"), Color(hex: "#A855F7")],
+            colors: [Color(hex: "#9B82F7"), Color(hex: "#8468F5")],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
