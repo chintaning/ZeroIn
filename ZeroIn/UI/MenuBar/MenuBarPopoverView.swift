@@ -238,73 +238,91 @@ struct MenuBarPopoverView: View {
     @ViewBuilder
     private var topHeaderSection: some View {
         if let activeTask = timerEngine.activeTask {
-            let accent = activeTask.project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        ZStack {
+                            Circle()
+                                .fill(.white.opacity(0.45))
+                                .frame(width: 12, height: 12)
+                                .scaleEffect(pulseAnimation ? 1.45 : 0.85)
+                                .opacity(pulseAnimation ? 0.0 : 0.9)
+                                .animation(.easeOut(duration: 1.3).repeatForever(autoreverses: false), value: pulseAnimation)
+                            Circle()
+                                .fill(.white)
+                                .frame(width: 7, height: 7)
+                        }
+                        .onAppear { pulseAnimation = true }
 
-            HStack(spacing: 10) {
-                ZStack {
-                    Circle()
-                        .fill(.white.opacity(0.45))
-                        .frame(width: 11, height: 11)
-                        .scaleEffect(pulseAnimation ? 1.45 : 0.85)
-                        .opacity(pulseAnimation ? 0.0 : 0.9)
-                        .animation(.easeOut(duration: 1.3).repeatForever(autoreverses: false), value: pulseAnimation)
-                    Circle()
-                        .fill(.white)
-                        .frame(width: 6.5, height: 6.5)
+                        Text(activeTask.project?.name.uppercased() ?? "FOCUSING")
+                            .font(.caption2.weight(.bold))
+                            .tracking(0.8)
+                            .foregroundStyle(.white.opacity(0.88))
+                            .lineLimit(1)
+                    }
+
+                    Text(activeTask.title)
+                        .font(.system(.callout, design: .rounded).weight(.semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+
+                    Text(timerEngine.focusMode == .pomodoro
+                         ? "Pomodoro · Total \(TimeFormatting.formatClock(timerEngine.activeTaskCumulativeElapsed))"
+                         : "Session \(TimeFormatting.formatClock(timerEngine.activeSessionElapsed))")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.8))
                 }
-                .onAppear { pulseAnimation = true }
 
-                Text(activeTask.title)
-                    .font(.system(.callout, design: .rounded).weight(.semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
+                Spacer(minLength: 8)
 
-                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 6) {
+                    Text(TimeFormatting.formatClock(
+                        timerEngine.focusMode == .pomodoro
+                            ? timerEngine.pomodoroRemaining
+                            : timerEngine.activeTaskCumulativeElapsed
+                    ))
+                        .font(.system(size: 23, weight: .light, design: .rounded).monospacedDigit())
+                        .contentTransition(.numericText())
+                        .foregroundStyle(.white)
 
-                Text(TimeFormatting.formatClock(
-                    timerEngine.focusMode == .pomodoro
-                        ? timerEngine.pomodoroRemaining
-                        : timerEngine.activeTaskCumulativeElapsed
-                ))
-                .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
-                .contentTransition(.numericText())
-                .foregroundStyle(.white)
-
-                HStack(spacing: 5) {
-                    Button {
-                        withAnimation(.snappy(duration: 0.2)) {
+                    HStack(spacing: 6) {
+                        Button {
                             timerEngine.pause()
+                        } label: {
+                            Image(systemName: "pause.fill")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 26, height: 24)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .fill(.white.opacity(0.22))
+                                )
                         }
-                    } label: {
-                        Image(systemName: "pause.fill")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 24, height: 24)
-                            .background(Circle().fill(.white.opacity(0.22)))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Pause timer")
+                        .buttonStyle(.plain)
+                        .help("Pause timer")
 
-                    Button {
-                        withAnimation(.snappy(duration: 0.2)) {
+                        Button {
                             timerEngine.toggleCompletion(for: activeTask)
+                        } label: {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(themeManager.accentColor)
+                                .frame(width: 26, height: 24)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .fill(.white)
+                                )
                         }
-                    } label: {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(accent)
-                            .frame(width: 24, height: 24)
-                            .background(Circle().fill(.white))
+                        .buttonStyle(.plain)
+                        .help("Complete task")
                     }
-                    .buttonStyle(.plain)
-                    .help("Complete task")
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(Capsule().fill(themeManager.accentHeroGradient))
-            .overlay(Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 1))
-            .shadow(color: themeManager.accentColor.opacity(0.25), radius: 8, y: 3)
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                    .fill(themeManager.accentHeroGradient)
+            )
             .transition(.move(edge: .top).combined(with: .opacity))
         } else {
             HStack(spacing: 8) {
