@@ -401,7 +401,7 @@ struct BentoWorkspaceView: View {
             HStack {
                 Label("Today's Progress", systemImage: "star.fill")
                     .font(.system(.headline, design: .rounded).weight(.bold))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(themeManager.accentColor)
 
                 Spacer()
 
