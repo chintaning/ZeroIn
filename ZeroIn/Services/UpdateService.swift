@@ -315,10 +315,23 @@ final class UpdateService {
 
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/bash")
-            process.arguments = [scriptURL.path]
+            process.arguments = ["-c", "nohup \(Self.shellQuote(scriptURL.path)) >/tmp/zeroin-update.log 2>&1 </dev/null &"]
+            process.standardInput = FileHandle.nullDevice
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
             try process.run()
+            process.waitUntilExit()
 
-            NSApplication.shared.terminate(nil)
+            // Dismiss the sheet first so AppKit doesn't block NSApp.terminate(nil) with an active modal sheet.
+            isUpdateSheetPresented = false
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                NSApplication.shared.terminate(nil)
+                // Fallback in case AppKit defers termination in an LSUIElement/menu bar run loop.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    exit(0)
+                }
+            }
         } catch {
             state = .failed(error.localizedDescription)
         }
@@ -335,13 +348,24 @@ final class UpdateService {
         let escapedStaging = shellQuote(stagingPath)
         let escapedTarget = shellQuote(targetAppPath)
 
+        let waitForExit = """
+        WAIT_COUNT=0
+        while kill -0 \(pid) 2>/dev/null; do
+          sleep 0.2
+          WAIT_COUNT=$((WAIT_COUNT + 1))
+          if [ "$WAIT_COUNT" -ge 25 ]; then
+            kill -9 \(pid) 2>/dev/null || true
+            break
+          fi
+        done
+        sleep 0.2
+        """
+
         if isDMG {
             return """
             #!/bin/bash
             set -e
-            while kill -0 \(pid) 2>/dev/null; do
-              sleep 0.2
-            done
+            \(waitForExit)
             MOUNT_POINT=\(escapedStaging)/mnt
             mkdir -p "$MOUNT_POINT"
             hdiutil attach \(escapedArchive) -nobrowse -quiet -mountpoint "$MOUNT_POINT"
@@ -353,15 +377,13 @@ final class UpdateService {
             fi
             hdiutil detach "$MOUNT_POINT" -quiet || true
             rm -rf \(escapedStaging)
-            open \(escapedTarget)
+            open -n \(escapedTarget)
             """
         } else {
             return """
             #!/bin/bash
             set -e
-            while kill -0 \(pid) 2>/dev/null; do
-              sleep 0.2
-            done
+            \(waitForExit)
             EXTRACT_DIR=\(escapedStaging)/extracted
             mkdir -p "$EXTRACT_DIR"
             ditto -xk \(escapedArchive) "$EXTRACT_DIR"
@@ -372,7 +394,7 @@ final class UpdateService {
               xattr -dr com.apple.quarantine \(escapedTarget) 2>/dev/null || true
             fi
             rm -rf \(escapedStaging)
-            open \(escapedTarget)
+            open -n \(escapedTarget)
             """
         }
     }
