@@ -141,7 +141,7 @@ final class MenuBarController: NSObject {
             let image = NSImage(named: "MenuBarIcon")
                 ?? NSImage(systemSymbolName: "scope", accessibilityDescription: "ZeroIn")
             image?.isTemplate = true
-            image?.size = NSSize(width: 18, height: 18)
+            image?.size = NSSize(width: 24, height: 18)
             button.image = image
         }
     }
