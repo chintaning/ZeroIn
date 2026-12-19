@@ -1,0 +1,823 @@
+import SwiftData
+import SwiftUI
+
+enum BentoWorkspaceTab: String, CaseIterable, Identifiable {
+    case allProjects = "Projects"
+    case focusToday = "Focus Today"
+    case history = "History"
+
+    var id: String { rawValue }
+}
+
+struct BentoWorkspaceView: View {
+    @Environment(TimerEngine.self) private var timerEngine
+    @Environment(ThemeManager.self) private var themeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    @Query(sort: [SortDescriptor(\Project.sortOrder), SortDescriptor(\Project.createdAt)])
+    private var projects: [Project]
+
+    @Query(sort: [SortDescriptor(\TaskItem.sortOrder), SortDescriptor(\TaskItem.createdAt)])
+    private var allTasks: [TaskItem]
+
+    @Query(sort: [SortDescriptor(\TimeSession.startTime, order: .reverse)])
+    private var allSessions: [TimeSession]
+
+    @Binding var selectedTask: TaskItem?
+    let onNewTask: (Project?) -> Void
+    let onNewProject: () -> Void
+    let onEditProject: (Project) -> Void
+
+    @State private var activeTab: BentoWorkspaceTab = .allProjects
+    @State private var expandedProjectID: UUID?
+    @State private var showingUnassignedExpanded = false
+    @State private var searchText = ""
+    @State private var pulseAnimation = false
+
+    private var activeProjects: [Project] {
+        projects.filter { !$0.isArchived }
+    }
+
+    private var todayTrackedDuration: TimeInterval {
+        let startOfToday = Calendar.current.startOfDay(for: .now)
+        let now = timerEngine.currentTime
+        return allSessions
+            .filter { $0.startTime >= startOfToday }
+            .reduce(0) { $0 + $1.elapsedDuration(at: $1.isRunning ? now : .now) }
+    }
+
+    private var incompleteTasks: [TaskItem] {
+        allTasks.filter { !$0.isCompleted }
+    }
+
+    private func tasks(for project: Project?) -> [TaskItem] {
+        let base = incompleteTasks.filter { task in
+            if let project {
+                return task.project?.id == project.id
+            } else {
+                return task.project == nil
+            }
+        }
+
+        let scoped: [TaskItem]
+        if activeTab == .focusToday {
+            scoped = base.filter { $0.isIncludedInToday }
+        } else {
+            scoped = base
+        }
+
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filtered: [TaskItem]
+        if query.isEmpty {
+            filtered = scoped
+        } else {
+            filtered = scoped.filter {
+                $0.title.localizedCaseInsensitiveContains(query)
+                    || $0.notes.localizedCaseInsensitiveContains(query)
+                    || (project?.name.localizedCaseInsensitiveContains(query) ?? false)
+            }
+        }
+
+        return filtered.sorted { lhs, rhs in
+            let lRunning = timerEngine.isRunning(lhs)
+            let rRunning = timerEngine.isRunning(rhs)
+            if lRunning != rRunning { return lRunning }
+            if lhs.status != rhs.status { return lhs.status.rawValue > rhs.status.rawValue }
+            if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
+            return lhs.createdAt < rhs.createdAt
+        }
+    }
+
+    private var expandedProject: Project? {
+        guard let expandedProjectID else { return nil }
+        return projects.first(where: { $0.id == expandedProjectID })
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
+                topBar
+                    .padding(.top, 36)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 12)
+
+                Divider()
+                    .opacity(0.45)
+
+                Group {
+                    if activeTab == .history {
+                        HistoryView(onToggleSidebar: {})
+                            .transition(.opacity)
+                    } else if let project = expandedProject {
+                        expandedProjectDetail(project: project, tasks: tasks(for: project))
+                            .transition(.opacity.combined(with: .scale(scale: 0.985)))
+                    } else if showingUnassignedExpanded {
+                        expandedProjectDetail(project: nil, tasks: tasks(for: nil))
+                            .transition(.opacity.combined(with: .scale(scale: 0.985)))
+                    } else {
+                        projectTilesGrid
+                            .transition(.opacity.combined(with: .scale(scale: 0.99)))
+                    }
+                }
+                .animation(.snappy(duration: 0.22), value: activeTab)
+                .animation(.snappy(duration: 0.22), value: expandedProjectID)
+                .animation(.snappy(duration: 0.22), value: showingUnassignedExpanded)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                selectedTask = nil
+            }
+
+            if let activeTask = timerEngine.activeTask {
+                nowFocusingDock(for: activeTask)
+                    .padding(.bottom, 16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy(duration: 0.22), value: timerEngine.activeTask?.id)
+    }
+
+    // MARK: - Top Bar
+
+    private var topBar: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 9) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 26, height: 26)
+                Text("ZeroIn")
+                    .font(.system(.title3, design: .rounded).weight(.bold))
+            }
+
+            // Tab Switcher Pill
+            HStack(spacing: 2) {
+                ForEach(BentoWorkspaceTab.allCases) { tab in
+                    let isSelected = activeTab == tab && expandedProjectID == nil && !showingUnassignedExpanded
+                    let pillFill: Color = colorScheme == .dark ? .white : Color(hex: "#111827")
+                    let selectedFG: Color = colorScheme == .dark ? Color(hex: "#111827") : .white
+
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            expandedProjectID = nil
+                            showingUnassignedExpanded = false
+                            activeTab = tab
+                        }
+                    } label: {
+                        Text(tab.rawValue)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(isSelected ? selectedFG : .secondary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(isSelected ? pillFill : Color.clear))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(3)
+            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+
+            Spacer(minLength: 8)
+
+            // Search Pill
+            if activeTab != .history {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    TextField("Filter tiles & tasks...", text: $searchText)
+                        .textFieldStyle(.plain)
+                        .font(.callout)
+                        .frame(width: 155)
+                    if !searchText.isEmpty {
+                        Button {
+                            searchText = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            }
+
+            // Theme Quick Switcher
+            Button {
+                let modes = AppAppearanceMode.allCases
+                if let idx = modes.firstIndex(of: themeManager.appearanceMode) {
+                    themeManager.appearanceMode = modes[(idx + 1) % modes.count]
+                }
+            } label: {
+                Image(systemName: themeManager.appearanceMode.symbolName)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                    .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Theme: \(themeManager.appearanceMode.label)")
+
+            // New Project
+            Button {
+                onNewProject()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "folder.badge.plus")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("Project")
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6.5)
+                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+
+            // New Task CTA
+            Button {
+                onNewTask(expandedProject)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .bold))
+                    Text("New Task")
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6.5)
+                .background(Capsule().fill(themeManager.accentHeroGradient))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+                .shadow(color: themeManager.accentColor.opacity(0.25), radius: 6, y: 2)
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: - 2D Bento Grid
+
+    private var projectTilesGrid: some View {
+        ScrollView {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 305, maximum: 420), spacing: 16, alignment: .top)],
+                spacing: 16
+            ) {
+                if activeTab == .focusToday {
+                    todayPulseTile
+                }
+
+                ForEach(activeProjects) { project in
+                    let projectTasks = tasks(for: project)
+                    if activeTab != .focusToday || !projectTasks.isEmpty {
+                        ProjectBentoTile(
+                            project: project,
+                            tasks: projectTasks,
+                            selectedTask: $selectedTask,
+                            onExpand: {
+                                withAnimation(.snappy(duration: 0.22)) {
+                                    expandedProjectID = project.id
+                                }
+                            },
+                            onAddTask: { onNewTask(project) },
+                            onEditProject: { onEditProject(project) }
+                        )
+                    }
+                }
+
+                let unassignedTasks = tasks(for: nil)
+                if !unassignedTasks.isEmpty {
+                    ProjectBentoTile(
+                        project: nil,
+                        tasks: unassignedTasks,
+                        selectedTask: $selectedTask,
+                        onExpand: {
+                            withAnimation(.snappy(duration: 0.22)) {
+                                showingUnassignedExpanded = true
+                            }
+                        },
+                        onAddTask: { onNewTask(nil) },
+                        onEditProject: {}
+                    )
+                }
+
+                newProjectBentoTile
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, timerEngine.activeTask != nil ? 90 : 24)
+        }
+    }
+
+    private var todayPulseTile: some View {
+        let todayTotal = incompleteTasks.filter { $0.isIncludedInToday }.count
+        let goalSeconds = TimeInterval(max(0, timerEngine.dailyGoalMinutes) * 60)
+        let progress = goalSeconds > 0 ? min(1.0, todayTrackedDuration / goalSeconds) : 0
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Today's Pulse", systemImage: "star.fill")
+                    .font(.system(.headline, design: .rounded).weight(.bold))
+                    .foregroundStyle(.orange)
+                Spacer()
+                Text("\(todayTotal) active")
+                    .font(.caption.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Color.primary.opacity(0.06)))
+            }
+
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(TimeFormatting.formatCompact(todayTrackedDuration))
+                    .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
+                    .contentTransition(.numericText())
+                if goalSeconds > 0 {
+                    Text("/ \(TimeFormatting.formatCompact(goalSeconds)) goal")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("tracked today")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if goalSeconds > 0 {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.primary.opacity(0.08))
+                        Capsule()
+                            .fill(themeManager.accentHeroGradient)
+                            .frame(width: max(8, geo.size.width * progress))
+                    }
+                }
+                .frame(height: 8)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .frame(minHeight: 168)
+        .background(
+            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
+                .fill(ZeroInUI.bentoSurface(for: colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
+                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+        )
+    }
+
+    private var newProjectBentoTile: some View {
+        Button {
+            onNewProject()
+        } label: {
+            VStack(spacing: 8) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.system(size: 24))
+                    .foregroundStyle(themeManager.accentColor)
+                Text("New Project Tile")
+                    .font(.system(.callout, design: .rounded).weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text("Group tasks & track project time")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 168)
+            .background(
+                RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
+                    .strokeBorder(style: StrokeStyle(lineWidth: 1.25, dash: [6, 5]))
+                    .foregroundStyle(Color.primary.opacity(0.16))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Expanded Project Bento View
+
+    private func expandedProjectDetail(project: Project?, tasks: [TaskItem]) -> some View {
+        let accent = project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    Button {
+                        withAnimation(.snappy(duration: 0.22)) {
+                            expandedProjectID = nil
+                            showingUnassignedExpanded = false
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "chevron.left")
+                                .font(.caption.weight(.bold))
+                            Text("All Projects")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+
+                    Circle()
+                        .fill(accent)
+                        .frame(width: 11, height: 11)
+
+                    Text(project?.name ?? "Unassigned")
+                        .font(.system(.title2, design: .rounded).weight(.bold))
+
+                    Spacer()
+
+                    if let project {
+                        Button("Edit Project") {
+                            onEditProject(project)
+                        }
+                        .buttonStyle(.plain)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                    }
+                }
+
+                if tasks.isEmpty {
+                    ContentUnavailableView {
+                        Label("No tasks here", systemImage: "checkmark.circle")
+                    } description: {
+                        Text("Click + New Task to add one to this project.")
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 260)
+                } else {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 280, maximum: 380), spacing: 12)],
+                        spacing: 12
+                    ) {
+                        ForEach(tasks) { task in
+                            BentoTaskChip(
+                                task: task,
+                                accentColor: accent,
+                                isSelected: selectedTask?.id == task.id,
+                                onSelect: { selectedTask = task }
+                            )
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 22)
+            .padding(.top, 18)
+            .padding(.bottom, timerEngine.activeTask != nil ? 90 : 24)
+        }
+    }
+
+    // MARK: - Pinned Bottom Now Focusing Pill
+
+    private func nowFocusingDock(for activeTask: TaskItem) -> some View {
+        let accent = activeTask.project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+
+        return HStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(.white.opacity(0.45))
+                    .frame(width: 12, height: 12)
+                    .scaleEffect(pulseAnimation ? 1.45 : 0.85)
+                    .opacity(pulseAnimation ? 0.0 : 0.9)
+                    .animation(.easeOut(duration: 1.3).repeatForever(autoreverses: false), value: pulseAnimation)
+                Circle()
+                    .fill(.white)
+                    .frame(width: 7, height: 7)
+            }
+            .onAppear { pulseAnimation = true }
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(activeTask.project?.name.uppercased() ?? "FOCUSING")
+                    .font(.caption2.weight(.bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.white.opacity(0.85))
+                Text(activeTask.title)
+                    .font(.system(.callout, design: .rounded).weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+            }
+            .onTapGesture {
+                selectedTask = activeTask
+            }
+
+            Divider()
+                .frame(height: 22)
+                .overlay(.white.opacity(0.25))
+
+            Text(TimeFormatting.formatClock(
+                timerEngine.focusMode == .pomodoro
+                    ? timerEngine.pomodoroRemaining
+                    : timerEngine.activeTaskCumulativeElapsed
+            ))
+            .font(.system(size: 18, weight: .semibold, design: .rounded).monospacedDigit())
+            .contentTransition(.numericText())
+            .foregroundStyle(.white)
+
+            HStack(spacing: 6) {
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) {
+                        timerEngine.pause()
+                    }
+                } label: {
+                    Image(systemName: "pause.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(.white.opacity(0.22)))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) {
+                        timerEngine.toggleCompletion(for: activeTask)
+                    }
+                } label: {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(accent)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(.white))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Capsule().fill(themeManager.accentHeroGradient))
+        .overlay(Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 1))
+        .shadow(color: .black.opacity(0.24), radius: 14, y: 6)
+    }
+}
+
+// MARK: - Project Bento Tile
+
+private struct ProjectBentoTile: View {
+    @Environment(TimerEngine.self) private var timerEngine
+    @Environment(ThemeManager.self) private var themeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    let project: Project?
+    let tasks: [TaskItem]
+    @Binding var selectedTask: TaskItem?
+    let onExpand: () -> Void
+    let onAddTask: () -> Void
+    let onEditProject: () -> Void
+
+    @State private var isHovered = false
+
+    private var accentColor: Color {
+        project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+    }
+
+    private var totalTracked: TimeInterval {
+        let now = timerEngine.currentTime
+        return tasks.reduce(0) { $0 + $1.totalDuration(at: timerEngine.isRunning($1) ? now : .now) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            // Tile Header
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(accentColor)
+                    .frame(width: 10, height: 10)
+
+                Text(project?.name ?? "Unassigned")
+                    .font(.system(.headline, design: .rounded).weight(.bold))
+                    .lineLimit(1)
+
+                Text("\(tasks.count)")
+                    .font(.caption2.monospacedDigit().weight(.bold))
+                    .foregroundStyle(accentColor)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(accentColor.opacity(0.14)))
+
+                Spacer()
+
+                if totalTracked > 0 {
+                    Text(TimeFormatting.formatCompact(totalTracked))
+                        .font(.caption2.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+
+                Button(action: onAddTask) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(Color.primary.opacity(0.06)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Add task to \(project?.name ?? "Unassigned")")
+
+                if project != nil {
+                    Button(action: onEditProject) {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                            .background(Circle().fill(Color.primary.opacity(0.06)))
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Edit Project")
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onExpand)
+
+            Divider().opacity(0.4)
+
+            if tasks.isEmpty {
+                VStack(spacing: 6) {
+                    Text("All clear")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Button("Add first task", action: onAddTask)
+                        .buttonStyle(.plain)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(accentColor)
+                }
+                .frame(maxWidth: .infinity, minHeight: 88)
+            } else {
+                VStack(spacing: 7) {
+                    ForEach(tasks.prefix(4)) { task in
+                        BentoTaskChip(
+                            task: task,
+                            accentColor: accentColor,
+                            isSelected: selectedTask?.id == task.id,
+                            onSelect: { selectedTask = task }
+                        )
+                    }
+                }
+
+                if tasks.count > 4 {
+                    Button(action: onExpand) {
+                        HStack {
+                            Text("View all \(tasks.count) tasks")
+                            Spacer()
+                            Image(systemName: "arrow.right")
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(accentColor)
+                        .padding(.top, 2)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(15)
+        .frame(minHeight: 168, alignment: .top)
+        .background(
+            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
+                .fill(ZeroInUI.bentoSurface(for: colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
+                .strokeBorder(isHovered ? accentColor.opacity(0.45) : ZeroInUI.hairlineBorder, lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(isHovered ? 0.12 : 0.05), radius: isHovered ? 10 : 4, y: 3)
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.14)) {
+                isHovered = hovering
+            }
+        }
+    }
+}
+
+// MARK: - Interactive Task Chip inside Tile
+
+private struct BentoTaskChip: View {
+    @Environment(TimerEngine.self) private var timerEngine
+    @Environment(\.colorScheme) private var colorScheme
+
+    let task: TaskItem
+    let accentColor: Color
+    let isSelected: Bool
+    let onSelect: () -> Void
+
+    @State private var isHovered = false
+
+    private var isRunning: Bool {
+        timerEngine.isRunning(task)
+    }
+
+    private var trackedTime: TimeInterval {
+        task.totalDuration(at: isRunning ? timerEngine.currentTime : .now)
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button {
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.toggleCompletion(for: task)
+                }
+            } label: {
+                Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 14))
+                    .contentTransition(.symbolEffect(.replace))
+                    .foregroundStyle(task.isCompleted ? Color(hex: "#10B981") : .secondary)
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(task.title)
+                    .font(.callout.weight(isRunning ? .semibold : .medium))
+                    .lineLimit(1)
+
+                if task.isToday || task.dueDate != nil || task.priority != .none {
+                    HStack(spacing: 6) {
+                        if let symbol = task.priority.symbolName {
+                            Image(systemName: symbol)
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(task.priority.tintColor)
+                        }
+                        if task.isToday {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 8))
+                                .foregroundStyle(.orange)
+                        }
+                        if let dueDate = task.dueDate {
+                            Text(dueDate.formatted(.dateTime.month(.abbreviated).day()))
+                                .font(.caption2)
+                                .foregroundStyle(dueDate < Calendar.current.startOfDay(for: .now) ? .red : .secondary)
+                        }
+                    }
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            if trackedTime > 0 || isRunning {
+                Text(isRunning ? TimeFormatting.formatClock(trackedTime) : TimeFormatting.formatCompact(trackedTime))
+                    .font(.caption2.monospacedDigit().weight(isRunning ? .semibold : .regular))
+                    .contentTransition(.numericText())
+                    .foregroundStyle(isRunning ? accentColor : .secondary)
+            }
+
+            Button {
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.toggle(task: task)
+                }
+            } label: {
+                Image(systemName: isRunning ? "pause.fill" : "play.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .contentTransition(.symbolEffect(.replace))
+                    .foregroundStyle(isRunning ? .white : (isHovered ? .white : .secondary))
+                    .frame(width: 24, height: 24)
+                    .background(
+                        Circle()
+                            .fill(isRunning ? accentColor : (isHovered ? accentColor : Color.primary.opacity(0.07)))
+                    )
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isRunning ? accentColor.opacity(0.14) : ZeroInUI.cardSurface(for: colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(
+                    isSelected ? accentColor.opacity(0.90) : (isRunning ? accentColor.opacity(0.5) : ZeroInUI.hairlineBorder),
+                    lineWidth: isSelected ? 1.5 : 1
+                )
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .onTapGesture(perform: onSelect)
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.12)) {
+                isHovered = hovering
+            }
+        }
+    }
+}

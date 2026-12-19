@@ -11,13 +11,13 @@ enum SidebarDestination: Hashable {
 private enum MainWindowSheet: Identifiable {
     case newProject
     case editProject(Project)
-    case newTask
+    case newTask(Project?)
 
     var id: String {
         switch self {
         case .newProject: return "newProject"
         case .editProject(let project): return "editProject-\(project.id.uuidString)"
-        case .newTask: return "newTask"
+        case .newTask(let project): return "newTask-\(project?.id.uuidString ?? "none")"
         }
     }
 }
@@ -64,20 +64,26 @@ struct MainWindowView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .leading) {
+        ZStack {
             AmbientBoardBackground()
 
             ZStack(alignment: .trailing) {
-                detailContent
-                    .id(selection)
-                    .transition(.opacity.combined(with: .scale(scale: 0.992)))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.leading, isSidebarCollapsed ? 74 : 244)
-                    .ignoresSafeArea(.container, edges: .top)
-                    .animation(.snappy(duration: 0.22), value: selection)
-                    .animation(.snappy(duration: 0.22), value: isSidebarCollapsed)
+                BentoWorkspaceView(
+                    selectedTask: $selectedTask,
+                    onNewTask: { project in
+                        activeSheet = .newTask(project)
+                    },
+                    onNewProject: {
+                        activeSheet = .newProject
+                    },
+                    onEditProject: { project in
+                        activeSheet = .editProject(project)
+                    }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea(.container, edges: .top)
 
-                if let selectedTask, selection != .history {
+                if let selectedTask {
                     Color.black.opacity(colorScheme == .dark ? 0.35 : 0.12)
                         .ignoresSafeArea()
                         .onTapGesture {
@@ -105,34 +111,6 @@ struct MainWindowView: View {
                 }
             }
             .animation(.snappy(duration: 0.2), value: selectedTask?.id)
-
-            Group {
-                if isSidebarCollapsed {
-                    collapsedSidebarPill
-                        .padding(.leading, 12)
-                        .padding(.top, 36)
-                        .padding(.bottom, 12)
-                        .transition(.move(edge: .leading).combined(with: .opacity))
-                } else {
-                    sidebarContent
-                        .frame(width: 222)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                        )
-                        .shadow(color: .black.opacity(colorScheme == .dark ? 0.28 : 0.08), radius: 14, y: 4)
-                        .padding(.leading, 12)
-                        .padding(.top, 36)
-                        .padding(.bottom, 12)
-                        .transition(.move(edge: .leading).combined(with: .opacity))
-                }
-            }
-            .zIndex(10)
-        }
-        .animation(.snappy(duration: 0.22), value: isSidebarCollapsed)
-        .onChange(of: selection) { _, _ in
-            selectedTask = nil
         }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
@@ -140,16 +118,10 @@ struct MainWindowView: View {
                 ProjectSheetView()
             case .editProject(let project):
                 ProjectSheetView(project: project)
-            case .newTask:
-                let currentProject: Project? = {
-                    if case .project(let id) = selection {
-                        return projects.first(where: { $0.id == id })
-                    }
-                    return nil
-                }()
+            case .newTask(let project):
                 NewTaskSheetView(
-                    defaultProject: currentProject,
-                    defaultToday: selection == .today
+                    defaultProject: project,
+                    defaultToday: false
                 ) { created in
                     selectedTask = created
                 }
@@ -158,14 +130,8 @@ struct MainWindowView: View {
         .background {
             // Keyboard shortcuts for Main Window
             Group {
-                Button("") { activeSheet = .newTask }
+                Button("") { activeSheet = .newTask(nil) }
                     .keyboardShortcut("n", modifiers: .command)
-                Button("") {
-                    withAnimation(.snappy(duration: 0.22)) {
-                        isSidebarCollapsed.toggle()
-                    }
-                }
-                .keyboardShortcut("\\", modifiers: .command)
             }
             .opacity(0)
             .allowsHitTesting(false)
