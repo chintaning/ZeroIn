@@ -714,16 +714,26 @@ private struct MenuBarTrayShape: InsettableShape {
         let arrowLeft = clampedArrowCenter - arrowWidth / 2
         let arrowRight = clampedArrowCenter + arrowWidth / 2
 
+        let tipRadius: CGFloat = min(3.2, arrowWidth * 0.14)
+        let tipY = r.minY + 1.2
+        let shoulderPull = arrowWidth * 0.28
+
         var path = Path()
         path.move(to: CGPoint(x: r.minX + cr, y: top))
         path.addLine(to: CGPoint(x: arrowLeft, y: top))
-        path.addQuadCurve(
-            to: CGPoint(x: clampedArrowCenter, y: r.minY + 1),
-            control: CGPoint(x: arrowLeft + arrowWidth * 0.25, y: top)
+        path.addCurve(
+            to: CGPoint(x: clampedArrowCenter - tipRadius, y: tipY),
+            control1: CGPoint(x: arrowLeft + shoulderPull, y: top),
+            control2: CGPoint(x: clampedArrowCenter - tipRadius * 2.1, y: tipY)
         )
         path.addQuadCurve(
+            to: CGPoint(x: clampedArrowCenter + tipRadius, y: tipY),
+            control: CGPoint(x: clampedArrowCenter, y: r.minY)
+        )
+        path.addCurve(
             to: CGPoint(x: arrowRight, y: top),
-            control: CGPoint(x: arrowRight - arrowWidth * 0.25, y: top)
+            control1: CGPoint(x: clampedArrowCenter + tipRadius * 2.1, y: tipY),
+            control2: CGPoint(x: arrowRight - shoulderPull, y: top)
         )
         path.addLine(to: CGPoint(x: r.maxX - cr, y: top))
         path.addArc(
