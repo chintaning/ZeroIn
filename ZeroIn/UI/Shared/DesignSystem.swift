@@ -44,7 +44,7 @@ enum ZeroInUI {
         case .inProgress:
             return Color.primary.opacity(0.65)
         case .done:
-            return Color(hex: "#10B981") // Semantic Emerald
+            return Color.primary.opacity(0.8)
         }
     }
 }

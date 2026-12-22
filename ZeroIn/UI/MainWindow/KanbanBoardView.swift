@@ -472,7 +472,7 @@ private struct KanbanCardView: View {
                         Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
                             .font(.system(size: 16))
                             .contentTransition(.symbolEffect(.replace))
-                            .foregroundStyle(task.isCompleted ? Color(hex: "#10B981") : .secondary)
+                            .foregroundStyle(task.isCompleted ? Color.primary : .secondary)
                             .padding(.top, 1)
                     }
                     .buttonStyle(.plain)

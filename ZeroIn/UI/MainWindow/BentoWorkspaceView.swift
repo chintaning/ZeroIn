@@ -1216,7 +1216,7 @@ private struct BentoTaskChip: View {
                 Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 14))
                     .contentTransition(.symbolEffect(.replace))
-                    .foregroundStyle(task.isCompleted ? Color(hex: "#10B981") : .secondary)
+                    .foregroundStyle(task.isCompleted ? Color.primary : .secondary)
             }
             .buttonStyle(.plain)
 

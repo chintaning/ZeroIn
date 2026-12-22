@@ -186,12 +186,12 @@ struct TaskDetailView: View {
                 } label: {
                     Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "checkmark")
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(task.isCompleted ? .white : .primary)
+                        .foregroundStyle(task.isCompleted ? (colorScheme == .dark ? Color.black : Color.white) : .primary)
                         .frame(width: 32, height: 30)
                         .background(
                             Capsule().fill(
                                 task.isCompleted
-                                    ? Color(hex: "#10B981")
+                                    ? Color.primary
                                     : Color.primary.opacity(0.08)
                             )
                         )

@@ -29,7 +29,7 @@ enum TaskStatus: Int, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .todo: return .secondary
         case .inProgress: return .blue
-        case .done: return .green
+        case .done: return .primary
         }
     }
 }

@@ -714,8 +714,8 @@ struct HistoryView: View {
                             .font(.caption2)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1)
-                            .background(Capsule().fill(Color.green.opacity(0.15)))
-                            .foregroundStyle(.green)
+                            .background(Capsule().fill(Color.primary.opacity(0.08)))
+                            .foregroundStyle(.secondary)
                     }
                 }
 

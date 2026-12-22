@@ -34,7 +34,7 @@ struct TaskRowView: View {
                 Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: isCompact ? 15 : 16))
                     .contentTransition(.symbolEffect(.replace))
-                    .foregroundStyle(task.isCompleted ? Color.green : Color.secondary)
+                    .foregroundStyle(task.isCompleted ? Color.primary : Color.secondary)
             }
             .buttonStyle(.plain)
             .help(task.isCompleted ? "Mark incomplete" : "Mark complete")
