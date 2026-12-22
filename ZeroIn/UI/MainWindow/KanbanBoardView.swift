@@ -410,7 +410,7 @@ private struct KanbanDragPreview: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.accentColor.opacity(0.5), lineWidth: 1)
+                .strokeBorder(Color.primary.opacity(0.45), lineWidth: 1)
         )
         .frame(width: 220)
     }

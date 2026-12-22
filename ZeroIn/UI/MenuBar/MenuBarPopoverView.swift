@@ -419,7 +419,7 @@ struct MenuBarPopoverView: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(isQuickAddFocused ? Color.accentColor.opacity(0.5) : Color.primary.opacity(0.08), lineWidth: 1)
+                    .strokeBorder(isQuickAddFocused ? Color.primary.opacity(0.55) : Color.primary.opacity(0.10), lineWidth: 1)
             )
 
             if !matchingProjectsForTag.isEmpty {

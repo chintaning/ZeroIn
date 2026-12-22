@@ -374,7 +374,7 @@ struct TaskDetailView: View {
                                 } else {
                                     Text("Running now")
                                         .font(.caption2.weight(.medium))
-                                        .foregroundStyle(Color.accentColor)
+                                        .foregroundStyle(Color.primary)
                                 }
                             }
 

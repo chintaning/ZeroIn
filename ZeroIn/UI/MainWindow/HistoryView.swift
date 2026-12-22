@@ -734,7 +734,7 @@ struct HistoryView: View {
                     } else {
                         Text("Started \(session.startTime.formatted(date: .omitted, time: .shortened)) (Running)")
                             .font(.caption)
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.primary)
                     }
                 }
             }
@@ -743,7 +743,7 @@ struct HistoryView: View {
 
             Text(TimeFormatting.formatClock(duration))
                 .font(.callout.monospacedDigit().weight(.medium))
-                .foregroundStyle(session.isRunning ? Color.accentColor : .primary)
+                .foregroundStyle(session.isRunning ? Color.primary : .primary)
 
             if !session.isRunning {
                 Button {
