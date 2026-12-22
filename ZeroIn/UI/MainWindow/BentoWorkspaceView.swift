@@ -76,6 +76,7 @@ struct BentoWorkspaceView: View {
     @State private var statusFilter: BentoStatusFilter = .all
     @State private var sortOption: BentoSortOption = .defaultOrder
     @State private var pulseAnimation = false
+    @FocusState private var isSearchFocused: Bool
 
     private var activeFilterCount: Int {
         var count = 0
@@ -255,6 +256,7 @@ struct BentoWorkspaceView: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 selectedTask = nil
+                isSearchFocused = false
             }
 
             if let activeTask = timerEngine.activeTask {
@@ -264,6 +266,12 @@ struct BentoWorkspaceView: View {
             }
         }
         .animation(.snappy(duration: 0.22), value: timerEngine.activeTask?.id)
+        .onAppear {
+            DispatchQueue.main.async {
+                isSearchFocused = false
+                NSApp.keyWindow?.makeFirstResponder(nil)
+            }
+        }
     }
 
     // MARK: - Top Bar
@@ -324,6 +332,7 @@ struct BentoWorkspaceView: View {
                         .textFieldStyle(.plain)
                         .font(.callout)
                         .frame(width: 155)
+                        .focused($isSearchFocused)
                     if !searchText.isEmpty {
                         Button {
                             searchText = ""
