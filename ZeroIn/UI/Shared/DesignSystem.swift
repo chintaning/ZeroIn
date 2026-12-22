@@ -156,9 +156,9 @@ struct ProjectBadge: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Circle()
-                .fill(Color.primary.opacity(0.65))
-                .frame(width: 6, height: 6)
+            Image(systemName: project.iconName)
+                .font(.system(size: 8.5, weight: .semibold))
+                .foregroundStyle(.secondary)
             Text(project.name)
                 .lineLimit(1)
         }

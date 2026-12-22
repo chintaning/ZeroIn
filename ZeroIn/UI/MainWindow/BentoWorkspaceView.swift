@@ -2,10 +2,47 @@ import SwiftData
 import SwiftUI
 
 enum BentoWorkspaceTab: String, CaseIterable, Identifiable {
+    case focusToday = "Today"
     case allProjects = "Projects"
-    case focusToday = "Focus Today"
     case calendar = "Calendar"
     case history = "History"
+
+    var id: String { rawValue }
+}
+
+enum BentoPriorityFilter: String, CaseIterable, Identifiable {
+    case all = "All Priorities"
+    case high = "High"
+    case medium = "Medium"
+    case low = "Low"
+    case none = "None"
+
+    var id: String { rawValue }
+}
+
+enum BentoDueFilter: String, CaseIterable, Identifiable {
+    case all = "Any Due Date"
+    case overdue = "Overdue"
+    case dueToday = "Due Today"
+    case upcoming = "Upcoming"
+    case noDueDate = "No Due Date"
+
+    var id: String { rawValue }
+}
+
+enum BentoStatusFilter: String, CaseIterable, Identifiable {
+    case all = "All Statuses"
+    case todo = "To Do"
+    case inProgress = "In Progress"
+
+    var id: String { rawValue }
+}
+
+enum BentoSortOption: String, CaseIterable, Identifiable {
+    case defaultOrder = "Default"
+    case priority = "Priority"
+    case dueDate = "Due Date"
+    case trackedTime = "Most Time"
 
     var id: String { rawValue }
 }
@@ -29,15 +66,38 @@ struct BentoWorkspaceView: View {
     let onNewProject: () -> Void
     let onEditProject: (Project) -> Void
 
-    @State private var activeTab: BentoWorkspaceTab = .allProjects
+    @State private var activeTab: BentoWorkspaceTab = .focusToday
     @State private var expandedProjectID: UUID?
     @State private var showingUnassignedExpanded = false
     @State private var showCompletedInProject = false
     @State private var searchText = ""
+    @State private var priorityFilter: BentoPriorityFilter = .all
+    @State private var dueFilter: BentoDueFilter = .all
+    @State private var statusFilter: BentoStatusFilter = .all
+    @State private var sortOption: BentoSortOption = .defaultOrder
     @State private var pulseAnimation = false
 
+    private var activeFilterCount: Int {
+        var count = 0
+        if priorityFilter != .all { count += 1 }
+        if dueFilter != .all { count += 1 }
+        if statusFilter != .all { count += 1 }
+        if sortOption != .defaultOrder { count += 1 }
+        return count
+    }
+
+    private var hasActiveTaskFilters: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || activeFilterCount > 0
+    }
+
     private var activeProjects: [Project] {
-        projects.filter { !$0.isArchived }
+        projects
+            .filter { !$0.isArchived }
+            .sorted { lhs, rhs in
+                if lhs.isPinned != rhs.isPinned { return lhs.isPinned }
+                if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
+                return lhs.createdAt < rhs.createdAt
+            }
     }
 
     private var todayTrackedDuration: TimeInterval {
@@ -83,24 +143,74 @@ struct BentoWorkspaceView: View {
         }
 
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let filtered: [TaskItem]
-        if query.isEmpty {
-            filtered = scoped
-        } else {
-            filtered = scoped.filter {
-                $0.title.localizedCaseInsensitiveContains(query)
-                    || $0.notes.localizedCaseInsensitiveContains(query)
-                    || (project?.name.localizedCaseInsensitiveContains(query) ?? false)
+        let startOfToday = Calendar.current.startOfDay(for: .now)
+        let endOfToday = Calendar.current.date(byAdding: .day, value: 1, to: startOfToday) ?? .now
+
+        let filtered = scoped.filter { task in
+            if !query.isEmpty {
+                let matchesTitle = task.title.localizedCaseInsensitiveContains(query)
+                let matchesNotes = task.notes.localizedCaseInsensitiveContains(query)
+                let matchesProject = project?.name.localizedCaseInsensitiveContains(query) ?? false
+                if !matchesTitle && !matchesNotes && !matchesProject { return false }
             }
+
+            switch priorityFilter {
+            case .all: break
+            case .high: if task.priority != .high { return false }
+            case .medium: if task.priority != .medium { return false }
+            case .low: if task.priority != .low { return false }
+            case .none: if task.priority != .none { return false }
+            }
+
+            switch statusFilter {
+            case .all: break
+            case .todo: if task.status != .todo { return false }
+            case .inProgress: if task.status != .inProgress { return false }
+            }
+
+            switch dueFilter {
+            case .all: break
+            case .overdue:
+                guard let due = task.dueDate, due < startOfToday else { return false }
+            case .dueToday:
+                guard let due = task.dueDate, due >= startOfToday, due < endOfToday else { return false }
+            case .upcoming:
+                guard let due = task.dueDate, due >= endOfToday else { return false }
+            case .noDueDate:
+                if task.dueDate != nil { return false }
+            }
+
+            return true
         }
 
         return filtered.sorted { lhs, rhs in
             let lRunning = timerEngine.isRunning(lhs)
             let rRunning = timerEngine.isRunning(rhs)
             if lRunning != rRunning { return lRunning }
-            if lhs.status != rhs.status { return lhs.status.rawValue > rhs.status.rawValue }
-            if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
-            return lhs.createdAt < rhs.createdAt
+
+            switch sortOption {
+            case .defaultOrder:
+                if lhs.status != rhs.status { return lhs.status.rawValue > rhs.status.rawValue }
+                if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
+                return lhs.createdAt < rhs.createdAt
+            case .priority:
+                if lhs.priority.rawValue != rhs.priority.rawValue { return lhs.priority.rawValue > rhs.priority.rawValue }
+                return lhs.createdAt < rhs.createdAt
+            case .dueDate:
+                switch (lhs.dueDate, rhs.dueDate) {
+                case let (l?, r?): if l != r { return l < r }
+                case (.some, .none): return true
+                case (.none, .some): return false
+                case (.none, .none): break
+                }
+                return lhs.createdAt < rhs.createdAt
+            case .trackedTime:
+                let now = timerEngine.currentTime
+                let lDur = lhs.totalDuration(at: now)
+                let rDur = rhs.totalDuration(at: now)
+                if lDur != rDur { return lDur > rDur }
+                return lhs.createdAt < rhs.createdAt
+            }
         }
     }
 
@@ -229,6 +339,83 @@ struct BentoWorkspaceView: View {
                 .padding(.vertical, 6)
                 .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
                 .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+
+                // Filter & Sort Menu Pill
+                Menu {
+                    Menu("Priority") {
+                        ForEach(BentoPriorityFilter.allCases) { option in
+                            Button {
+                                priorityFilter = option
+                            } label: {
+                                Label(option.rawValue, systemImage: priorityFilter == option ? "checkmark" : "")
+                            }
+                        }
+                    }
+
+                    Menu("Due Date") {
+                        ForEach(BentoDueFilter.allCases) { option in
+                            Button {
+                                dueFilter = option
+                            } label: {
+                                Label(option.rawValue, systemImage: dueFilter == option ? "checkmark" : "")
+                            }
+                        }
+                    }
+
+                    Menu("Status") {
+                        ForEach(BentoStatusFilter.allCases) { option in
+                            Button {
+                                statusFilter = option
+                            } label: {
+                                Label(option.rawValue, systemImage: statusFilter == option ? "checkmark" : "")
+                            }
+                        }
+                    }
+
+                    Divider()
+
+                    Menu("Sort By") {
+                        ForEach(BentoSortOption.allCases) { option in
+                            Button {
+                                sortOption = option
+                            } label: {
+                                Label(option.rawValue, systemImage: sortOption == option ? "checkmark" : "")
+                            }
+                        }
+                    }
+
+                    if activeFilterCount > 0 {
+                        Divider()
+                        Button("Reset Filters") {
+                            withAnimation(.snappy(duration: 0.18)) {
+                                priorityFilter = .all
+                                dueFilter = .all
+                                statusFilter = .all
+                                sortOption = .defaultOrder
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "line.3.horizontal.decrease")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(activeFilterCount > 0 ? "Filter (\(activeFilterCount))" : "Filter")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(activeFilterCount > 0 ? themeManager.accentForeground(for: colorScheme) : .primary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6.5)
+                    .background(
+                        Capsule().fill(
+                            activeFilterCount > 0
+                                ? themeManager.accentFill(for: colorScheme)
+                                : ZeroInUI.cardSurface(for: colorScheme)
+                        )
+                    )
+                    .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
             }
 
             // Theme Quick Switcher
@@ -317,7 +504,8 @@ struct BentoWorkspaceView: View {
         for project in activeProjects {
             let projectTasks = tasks(for: project)
             let counts = taskCounts(for: project)
-            if activeTab != .focusToday || !projectTasks.isEmpty || counts.total > 0 {
+            let matchesActiveFilters = !hasActiveTaskFilters || !projectTasks.isEmpty
+            if matchesActiveFilters && (activeTab != .focusToday || !projectTasks.isEmpty || counts.total > 0) {
                 items.append(.project(project))
             }
         }
@@ -540,12 +728,20 @@ struct BentoWorkspaceView: View {
                     }
                     .buttonStyle(.plain)
 
-                    Circle()
-                        .fill(accent)
-                        .frame(width: 11, height: 11)
+                    Image(systemName: project?.iconName ?? "tray")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.secondary)
 
-                    Text(project?.name ?? "Unassigned")
-                        .font(.system(.title2, design: .rounded).weight(.bold))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(project?.name ?? "Unassigned")
+                            .font(.system(.title2, design: .rounded).weight(.bold))
+                        if let notes = project?.notes, !notes.isEmpty {
+                            Text(notes)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
 
                     Spacer()
 
@@ -837,13 +1033,19 @@ private struct ProjectBentoTile: View {
         VStack(alignment: .leading, spacing: 11) {
             // Tile Header
             HStack(spacing: 8) {
-                Circle()
-                    .fill(accentColor)
-                    .frame(width: 10, height: 10)
+                Image(systemName: project?.iconName ?? "tray")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
 
                 Text(project?.name ?? "Unassigned")
                     .font(.system(.headline, design: .rounded).weight(.bold))
                     .lineLimit(1)
+
+                if project?.isPinned == true {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.tertiary)
+                }
 
                 Text("\(tasks.count)")
                     .font(.caption2.monospacedDigit().weight(.bold))

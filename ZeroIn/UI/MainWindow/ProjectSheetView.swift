@@ -10,12 +10,20 @@ struct ProjectSheetView: View {
 
     @State private var name: String
     @State private var colorHex: String
+    @State private var iconName: String
+    @State private var notes: String
+    @State private var isPinned: Bool
+    @State private var defaultPriority: TaskPriority
     @FocusState private var isNameFocused: Bool
 
     init(project: Project? = nil) {
         self.existingProject = project
         _name = State(initialValue: project?.name ?? "")
         _colorHex = State(initialValue: project?.colorHex ?? ProjectPalette.defaultHex)
+        _iconName = State(initialValue: project?.iconName ?? ProjectIconPalette.defaultIcon)
+        _notes = State(initialValue: project?.notes ?? "")
+        _isPinned = State(initialValue: project?.isPinned ?? false)
+        _defaultPriority = State(initialValue: project?.defaultPriority ?? .none)
     }
 
     private var canSave: Bool {
@@ -58,17 +66,17 @@ struct ProjectSheetView: View {
                     .keyboardShortcut(.cancelAction)
                 }
 
-                // Name Bento Card
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("NAME")
+                // Name & Description Bento Card
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("PROJECT")
                         .font(.caption2.weight(.bold))
                         .tracking(0.8)
                         .foregroundStyle(.tertiary)
 
                     HStack(spacing: 9) {
-                        Image(systemName: "folder.fill")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                        Image(systemName: iconName)
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(.primary)
 
                         TextField("Project name...", text: $name)
                             .textFieldStyle(.plain)
@@ -78,11 +86,120 @@ struct ProjectSheetView: View {
                                 if canSave { save() }
                             }
                     }
+
+                    Divider().opacity(0.4)
+
+                    TextField("Description (optional)...", text: $notes)
+                        .textFieldStyle(.plain)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
                 .padding(14)
                 .background(
                     RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                         .fill(ZeroInUI.cardSurface(for: colorScheme))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                        .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                )
+
+                // Icon Picker Bento Card
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("ICON")
+                        .font(.caption2.weight(.bold))
+                        .tracking(0.8)
+                        .foregroundStyle(.tertiary)
+
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                        ForEach(ProjectIconPalette.icons, id: \.self) { symbol in
+                            let isSelected = iconName == symbol
+                            Button {
+                                withAnimation(.snappy(duration: 0.16)) {
+                                    iconName = symbol
+                                }
+                            } label: {
+                                Image(systemName: symbol)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(isSelected ? themeManager.accentForeground(for: colorScheme) : .secondary)
+                                    .frame(width: 34, height: 30)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(isSelected ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.05))
+                                    )
+                                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                        .fill(ZeroInUI.bentoSurface(for: colorScheme))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                        .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                )
+
+                // Defaults & Pinning Card
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Label("Default Priority", systemImage: "flag")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
+
+                        HStack(spacing: 2) {
+                            ForEach(TaskPriority.allCases) { level in
+                                let isSelected = defaultPriority == level
+                                Button {
+                                    withAnimation(.snappy(duration: 0.15)) {
+                                        defaultPriority = level
+                                    }
+                                } label: {
+                                    Text(level.label)
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(isSelected ? (level == .none ? themeManager.accentForeground(for: colorScheme) : .white) : .secondary)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(
+                                            Capsule().fill(
+                                                isSelected
+                                                    ? (level == .none ? themeManager.accentFill(for: colorScheme) : level.tintColor)
+                                                    : Color.clear
+                                            )
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(3)
+                        .background(Capsule().fill(Color.primary.opacity(0.05)))
+                    }
+
+                    Divider().opacity(0.35)
+
+                    HStack {
+                        Label("Pin to Top", systemImage: "pin")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
+
+                        Toggle("", isOn: $isPinned)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .tint(Color.primary.opacity(0.45))
+                    }
+                }
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                        .fill(ZeroInUI.bentoSurface(for: colorScheme))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
@@ -130,7 +247,7 @@ struct ProjectSheetView: View {
             }
             .padding(20)
         }
-        .frame(width: 340)
+        .frame(width: 380)
         .fixedSize(horizontal: false, vertical: true)
         .preferredColorScheme(themeManager.appearanceMode.colorScheme)
         .tint(themeManager.accentColor)
@@ -143,12 +260,24 @@ struct ProjectSheetView: View {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
+        let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         if let existingProject {
             existingProject.name = trimmed
             existingProject.colorHex = colorHex
+            existingProject.iconName = iconName
+            existingProject.notes = trimmedNotes
+            existingProject.isPinned = isPinned
+            existingProject.defaultPriority = defaultPriority
             timerEngine.saveContext()
         } else {
-            timerEngine.createProject(name: trimmed, colorHex: colorHex)
+            timerEngine.createProject(
+                name: trimmed,
+                colorHex: colorHex,
+                iconName: iconName,
+                notes: trimmedNotes,
+                isPinned: isPinned,
+                defaultPriority: defaultPriority
+            )
         }
         dismiss()
     }

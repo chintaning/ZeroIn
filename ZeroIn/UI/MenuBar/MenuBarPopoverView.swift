@@ -785,9 +785,9 @@ private struct MenuBarBentoTile: View {
         VStack(alignment: .leading, spacing: 6) {
             Button(action: onExpand) {
                 HStack(spacing: 6) {
-                    Circle()
-                        .fill(accentColor)
-                        .frame(width: 7.5, height: 7.5)
+                    Image(systemName: project?.iconName ?? "tray")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
 
                     Text(title)
                         .font(.system(.caption, design: .rounded).weight(.bold))

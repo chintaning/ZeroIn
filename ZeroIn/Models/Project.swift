@@ -1,11 +1,33 @@
 import Foundation
 import SwiftData
 
+enum ProjectIconPalette {
+    static let defaultIcon = "folder.fill"
+    static let icons: [String] = [
+        "folder.fill",
+        "bolt.fill",
+        "hammer.fill",
+        "sparkles",
+        "terminal.fill",
+        "laptopcomputer",
+        "book.fill",
+        "paintbrush.fill",
+        "chart.bar.fill",
+        "flag.fill",
+        "star.fill",
+        "tray.full.fill"
+    ]
+}
+
 @Model
 final class Project {
     var id: UUID
     var name: String
     var colorHex: String
+    var iconName: String = ProjectIconPalette.defaultIcon
+    var notes: String = ""
+    var isPinned: Bool = false
+    var defaultPriorityRawValue: Int = 0
     var isArchived: Bool
     var createdAt: Date
     var sortOrder: Int
@@ -17,6 +39,10 @@ final class Project {
         id: UUID = UUID(),
         name: String,
         colorHex: String = ProjectPalette.defaultHex,
+        iconName: String = ProjectIconPalette.defaultIcon,
+        notes: String = "",
+        isPinned: Bool = false,
+        defaultPriority: TaskPriority = .none,
         isArchived: Bool = false,
         createdAt: Date = .now,
         sortOrder: Int = 0
@@ -24,9 +50,18 @@ final class Project {
         self.id = id
         self.name = name
         self.colorHex = colorHex
+        self.iconName = iconName
+        self.notes = notes
+        self.isPinned = isPinned
+        self.defaultPriorityRawValue = defaultPriority.rawValue
         self.isArchived = isArchived
         self.createdAt = createdAt
         self.sortOrder = sortOrder
+    }
+
+    var defaultPriority: TaskPriority {
+        get { TaskPriority(rawValue: defaultPriorityRawValue) ?? .none }
+        set { defaultPriorityRawValue = newValue.rawValue }
     }
 
     var activeTasks: [TaskItem] {

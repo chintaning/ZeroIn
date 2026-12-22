@@ -378,7 +378,14 @@ final class TimerEngine {
     }
 
     @discardableResult
-    func createProject(name: String, colorHex: String? = nil) -> Project? {
+    func createProject(
+        name: String,
+        colorHex: String? = nil,
+        iconName: String = ProjectIconPalette.defaultIcon,
+        notes: String = "",
+        isPinned: Bool = false,
+        defaultPriority: TaskPriority = .none
+    ) -> Project? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
@@ -389,6 +396,10 @@ final class TimerEngine {
         let project = Project(
             name: trimmed,
             colorHex: resolvedHex,
+            iconName: iconName,
+            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
+            isPinned: isPinned,
+            defaultPriority: defaultPriority,
             createdAt: dateProvider(),
             sortOrder: nextOrder
         )

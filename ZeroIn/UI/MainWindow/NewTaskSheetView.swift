@@ -20,7 +20,8 @@ struct NewTaskSheetView: View {
     @State private var rawTitle = ""
     @State private var notes = ""
     @State private var selectedProjectID: UUID?
-    @State private var priority: TaskPriority = .none
+    @State private var priority: TaskPriority
+    @State private var hasCustomPriority = false
     @State private var isToday: Bool
     @State private var hasDueDate = false
     @State private var dueDate = Calendar.current.startOfDay(for: .now)
@@ -36,6 +37,7 @@ struct NewTaskSheetView: View {
         self.defaultToday = defaultToday
         self.onCreated = onCreated
         _selectedProjectID = State(initialValue: defaultProject?.id)
+        _priority = State(initialValue: defaultProject?.defaultPriority ?? .none)
         _isToday = State(initialValue: defaultToday)
     }
 
@@ -141,6 +143,9 @@ struct NewTaskSheetView: View {
                                 ForEach(projects) { project in
                                     Button {
                                         selectedProjectID = project.id
+                                        if !hasCustomPriority {
+                                            priority = project.defaultPriority
+                                        }
                                     } label: {
                                         Label(project.name, systemImage: selectedProjectID == project.id ? "checkmark" : "")
                                     }
@@ -179,6 +184,7 @@ struct NewTaskSheetView: View {
                                 Button {
                                     withAnimation(.snappy(duration: 0.15)) {
                                         priority = level
+                                        hasCustomPriority = true
                                     }
                                 } label: {
                                     Text(level.label)
