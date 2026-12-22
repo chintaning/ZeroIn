@@ -481,7 +481,7 @@ struct HistoryView: View {
                     value: String(format: "%02d", completedTasksCount),
                     subtitle: "of \(String(format: "%02d", filteredTasks.count)) tasks",
                     icon: "checkmark.circle.fill",
-                    tint: Color(hex: "#10B981")
+                    tint: .primary
                 )
 
                 // Daily Focus Activity Bar Chart Bento Card
@@ -490,28 +490,56 @@ struct HistoryView: View {
             .fixedSize(horizontal: false, vertical: true)
 
             if !projectSummaries.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
                     if totalFilteredDuration > 0 {
                         GeometryReader { geo in
-                            HStack(spacing: 2) {
-                                ForEach(projectSummaries, id: \.id) { item in
-                                    let fraction = max(0.02, item.duration / totalFilteredDuration)
-                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                        .fill(Color(hex: item.colorHex))
-                                        .frame(width: max(4, (geo.size.width - CGFloat(max(0, projectSummaries.count - 1)) * 2) * fraction))
+                            let spacing: CGFloat = 3
+                            let availableWidth = max(0, geo.size.width - CGFloat(max(0, projectSummaries.count - 1)) * spacing)
+                            HStack(spacing: spacing) {
+                                ForEach(Array(projectSummaries.enumerated()), id: \.element.id) { idx, item in
+                                    let fraction = max(0.04, item.duration / totalFilteredDuration)
+                                    let segmentWidth = max(24, availableWidth * fraction)
+                                    let shade = max(0.18, 0.92 - Double(idx) * 0.18)
+                                    let isHighContrastFill = shade >= 0.55
+                                    let labelColor: Color = isHighContrastFill
+                                        ? themeManager.accentForeground(for: colorScheme)
+                                        : .primary
+
+                                    ZStack {
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(Color.primary.opacity(shade))
+
+                                        if segmentWidth >= 72 {
+                                            HStack(spacing: 4) {
+                                                Text(item.name)
+                                                    .font(.caption2.weight(.semibold))
+                                                    .lineLimit(1)
+                                                if segmentWidth >= 115 {
+                                                    Text("· \(TimeFormatting.formatCompact(item.duration))")
+                                                        .font(.caption2.monospacedDigit())
+                                                        .opacity(0.8)
+                                                        .lineLimit(1)
+                                                }
+                                            }
+                                            .foregroundStyle(labelColor)
+                                            .padding(.horizontal, 8)
+                                        }
+                                    }
+                                    .frame(width: segmentWidth, height: 28)
+                                    .help("\(item.name): \(TimeFormatting.formatCompact(item.duration))")
                                 }
                             }
                         }
-                        .frame(height: 6)
+                        .frame(height: 28)
                     }
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            ForEach(projectSummaries, id: \.id) { item in
-                                let color = Color(hex: item.colorHex)
+                            ForEach(Array(projectSummaries.enumerated()), id: \.element.id) { idx, item in
+                                let shade = max(0.25, 0.9 - Double(idx) * 0.16)
                                 HStack(spacing: 6) {
                                     Circle()
-                                        .fill(color)
+                                        .fill(Color.primary.opacity(shade))
                                         .frame(width: 8, height: 8)
                                     Text(item.name)
                                         .font(.caption.weight(.semibold))
@@ -674,8 +702,8 @@ struct HistoryView: View {
 
         HStack(spacing: 12) {
             Circle()
-                .fill(Color(hex: task?.project?.colorHex ?? "#64748B"))
-                .frame(width: 9, height: 9)
+                .fill(Color.primary.opacity(0.65))
+                .frame(width: 8, height: 8)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -758,7 +786,7 @@ struct HistoryView: View {
                             } label: {
                                 Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
                                     .font(.system(size: 16))
-                                    .foregroundStyle(task.isCompleted ? Color(hex: "#10B981") : .secondary)
+                                    .foregroundStyle(task.isCompleted ? .primary : .secondary)
                             }
                             .buttonStyle(.plain)
 
@@ -787,10 +815,10 @@ struct HistoryView: View {
                                         Text("•")
                                         Label("Archived", systemImage: "archivebox.fill")
                                             .font(.caption2.weight(.semibold))
-                                            .foregroundStyle(.orange)
+                                            .foregroundStyle(.secondary)
                                             .padding(.horizontal, 6)
                                             .padding(.vertical, 2)
-                                            .background(Capsule().fill(Color.orange.opacity(0.14)))
+                                            .background(Capsule().fill(Color.primary.opacity(0.08)))
                                     }
                                 }
                                 .font(.caption)

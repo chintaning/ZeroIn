@@ -222,10 +222,11 @@ struct CalendarTimelineView: View {
                 Text(TimeFormatting.formatCompact(periodTrackedDuration))
                     .font(.caption.monospacedDigit().weight(.semibold))
                     .contentTransition(.numericText())
-                    .foregroundStyle(themeManager.accentColor)
+                    .foregroundStyle(.primary)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 3.5)
-                    .background(Capsule().fill(themeManager.accentColor.opacity(0.14)))
+                    .background(Capsule().fill(Color.primary.opacity(0.08)))
+                    .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
             }
 
             Spacer()
@@ -234,8 +235,8 @@ struct CalendarTimelineView: View {
             HStack(spacing: 2) {
                 ForEach(CalendarDisplayMode.allCases) { item in
                     let isSelected = mode == item
-                    let pillFill: Color = colorScheme == .dark ? .white : Color(hex: "#111827")
-                    let selectedFG: Color = colorScheme == .dark ? Color(hex: "#111827") : .white
+                    let pillFill = themeManager.accentFill(for: colorScheme)
+                    let selectedFG = themeManager.accentForeground(for: colorScheme)
 
                     Button {
                         withAnimation(.snappy(duration: 0.18)) {
@@ -410,6 +411,11 @@ struct CalendarTimelineView: View {
                                 let isToday = calendar.isDateInToday(day)
 
                                 ZStack(alignment: .topLeading) {
+                                    if isToday {
+                                        Rectangle()
+                                            .fill(Color.primary.opacity(0.028))
+                                    }
+
                                     hourGridLines(columnCount: 1)
 
                                     if isToday {
@@ -518,7 +524,7 @@ struct CalendarTimelineView: View {
                                 .frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading)
                                 .background(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(ZeroInUI.bentoSurface(for: colorScheme))
+                                        .fill(isToday ? Color.primary.opacity(0.05) : ZeroInUI.bentoSurface(for: colorScheme))
                                 )
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)

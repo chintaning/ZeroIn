@@ -21,10 +21,7 @@ struct TaskRowView: View {
     }
 
     private var accentColor: Color {
-        if let project = task.project {
-            return Color(hex: project.colorHex)
-        }
-        return themeManager.accentColor
+        themeManager.accentColor
     }
 
     var body: some View {
@@ -68,7 +65,7 @@ struct TaskRowView: View {
                         if task.isToday {
                             Label("Today", systemImage: "star.fill")
                                 .font(.caption2)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(.primary)
                         }
 
                         if let dueDate = task.dueDate {

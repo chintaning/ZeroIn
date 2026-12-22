@@ -311,7 +311,7 @@ struct BentoWorkspaceView: View {
 
     private var visibleGridItems: [BentoGridItem] {
         var items: [BentoGridItem] = []
-        if activeTab == .focusToday || allTasks.contains(where: { !$0.isArchived && $0.isIncludedInToday }) {
+        if activeTab == .focusToday {
             items.append(.todayPulse)
         }
         for project in activeProjects {
@@ -626,53 +626,41 @@ struct BentoWorkspaceView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(
                         RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                            .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.28) : Color.white.opacity(0.32))
+                            .fill(ZeroInUI.bentoSurface(for: colorScheme))
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
                             .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
                     )
 
-                    // 3. Completed / Archive Toggle Tile
-                    Button {
-                        withAnimation(.snappy(duration: 0.2)) {
-                            showCompletedInProject.toggle()
-                        }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Completed")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                    // 3. Completed Count Tile
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Completed")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
 
-                            Text(String(format: "%02d", completedCount))
-                                .font(.system(size: 28, weight: .light, design: .rounded).monospacedDigit())
-                                .contentTransition(.numericText())
-                                .foregroundStyle(.primary)
+                        Text(String(format: "%02d", completedCount))
+                            .font(.system(size: 28, weight: .light, design: .rounded).monospacedDigit())
+                            .contentTransition(.numericText())
+                            .foregroundStyle(.primary)
 
-                            Text(showCompletedInProject ? "Hide Completed" : "View Completed")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(showCompletedInProject ? .white : .secondary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                                .background(Capsule().fill(showCompletedInProject ? accent : Color.primary.opacity(0.07)))
-                        }
-                        .padding(16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                                .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.28) : Color.white.opacity(0.32))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                                .strokeBorder(showCompletedInProject ? accent.opacity(0.6) : ZeroInUI.hairlineBorder, lineWidth: 1)
-                        )
-                        .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous))
+                        Text(completedCount == 0 ? "None finished yet" : "Shown below")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.tertiary)
                     }
-                    .buttonStyle(.plain)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
+                            .fill(ZeroInUI.bentoSurface(for: colorScheme))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
+                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                    )
                 }
 
-                let displayedTasks = showCompletedInProject ? (tasks + completedTasks) : tasks
-                if displayedTasks.isEmpty {
+                if tasks.isEmpty && completedTasks.isEmpty {
                     ContentUnavailableView {
                         Label("No tasks here", systemImage: "checkmark.circle")
                     } description: {
@@ -680,17 +668,49 @@ struct BentoWorkspaceView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 220)
                 } else {
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 280, maximum: 380), spacing: 12)],
-                        spacing: 12
-                    ) {
-                        ForEach(displayedTasks) { task in
-                            BentoTaskChip(
-                                task: task,
-                                accentColor: accent,
-                                isSelected: selectedTask?.id == task.id,
-                                onSelect: { selectedTask = task }
-                            )
+                    if !tasks.isEmpty {
+                        LazyVGrid(
+                            columns: [GridItem(.adaptive(minimum: 280, maximum: 380), spacing: 12)],
+                            spacing: 12
+                        ) {
+                            ForEach(tasks) { task in
+                                BentoTaskChip(
+                                    task: task,
+                                    accentColor: accent,
+                                    isSelected: selectedTask?.id == task.id,
+                                    onSelect: { selectedTask = task }
+                                )
+                            }
+                        }
+                    }
+
+                    if !completedTasks.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 8) {
+                                Text("COMPLETED · \(completedTasks.count)")
+                                    .font(.caption2.weight(.bold))
+                                    .tracking(0.9)
+                                    .foregroundStyle(.tertiary)
+                                Rectangle()
+                                    .fill(ZeroInUI.hairlineBorder)
+                                    .frame(height: 1)
+                            }
+                            .padding(.top, 8)
+
+                            LazyVGrid(
+                                columns: [GridItem(.adaptive(minimum: 280, maximum: 380), spacing: 12)],
+                                spacing: 12
+                            ) {
+                                ForEach(completedTasks) { task in
+                                    BentoTaskChip(
+                                        task: task,
+                                        accentColor: accent,
+                                        isSelected: selectedTask?.id == task.id,
+                                        onSelect: { selectedTask = task }
+                                    )
+                                    .opacity(0.68)
+                                }
+                            }
                         }
                     }
                 }
@@ -1004,7 +1024,7 @@ private struct BentoTaskChip: View {
                         if task.isToday {
                             Image(systemName: "star.fill")
                                 .font(.system(size: 8))
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(.primary)
                         }
                         if let dueDate = task.dueDate {
                             Text(dueDate.formatted(.dateTime.month(.abbreviated).day()))
@@ -1059,6 +1079,58 @@ private struct BentoTaskChip: View {
         .onHover { hovering in
             withAnimation(.easeInOut(duration: 0.12)) {
                 isHovered = hovering
+            }
+        }
+        .contextMenu {
+            Button {
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.toggle(task: task)
+                }
+            } label: {
+                Label(isRunning ? "Pause Timer" : "Start Timer", systemImage: isRunning ? "pause.fill" : "play.fill")
+            }
+
+            Button {
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.toggleCompletion(for: task)
+                }
+            } label: {
+                Label(task.isCompleted ? "Reopen Task" : "Mark Complete", systemImage: task.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle")
+            }
+
+            Button {
+                task.isToday.toggle()
+                timerEngine.saveContext()
+            } label: {
+                Label(task.isToday ? "Remove from Today" : "Add to Today", systemImage: task.isToday ? "star.slash" : "star.fill")
+            }
+
+            Divider()
+
+            Button {
+                let copy = timerEngine.duplicateTask(task)
+                onSelect()
+                _ = copy
+            } label: {
+                Label("Duplicate", systemImage: "plus.square.on.square")
+            }
+
+            Button {
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.archiveTask(task)
+                }
+            } label: {
+                Label("Move to Archive", systemImage: "archivebox")
+            }
+
+            Divider()
+
+            Button(role: .destructive) {
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.deleteTask(task)
+                }
+            } label: {
+                Label("Delete", systemImage: "trash")
             }
         }
     }

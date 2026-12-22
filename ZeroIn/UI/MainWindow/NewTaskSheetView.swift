@@ -100,12 +100,14 @@ struct NewTaskSheetView: View {
                             Text("Notes (optional)...")
                                 .font(.callout)
                                 .foregroundStyle(.tertiary)
+                                .padding(.top, 1)
                                 .allowsHitTesting(false)
                         }
                         TextEditor(text: $notes)
                             .font(.callout)
                             .scrollContentBackground(.hidden)
-                            .padding(.leading, -5)
+                            .padding(.horizontal, -5)
+                            .padding(.top, -1)
                             .frame(height: 68)
                     }
                 }
@@ -181,13 +183,13 @@ struct NewTaskSheetView: View {
                                 } label: {
                                     Text(level.label)
                                         .font(.caption.weight(.semibold))
-                                        .foregroundStyle(isSelected ? .white : .secondary)
+                                        .foregroundStyle(isSelected ? (level == .none ? themeManager.accentForeground(for: colorScheme) : .white) : .secondary)
                                         .padding(.horizontal, 9)
                                         .padding(.vertical, 4)
                                         .background(
                                             Capsule().fill(
                                                 isSelected
-                                                    ? (level == .none ? themeManager.accentColor : level.tintColor)
+                                                    ? (level == .none ? themeManager.accentFill(for: colorScheme) : level.tintColor)
                                                     : Color.clear
                                             )
                                         )
@@ -212,7 +214,7 @@ struct NewTaskSheetView: View {
                             .labelsHidden()
                             .toggleStyle(.switch)
                             .controlSize(.small)
-                            .tint(themeManager.accentColor)
+                            .tint(Color.primary.opacity(0.45))
                     }
 
                     Divider().opacity(0.35)
@@ -234,7 +236,7 @@ struct NewTaskSheetView: View {
                             .labelsHidden()
                             .toggleStyle(.switch)
                             .controlSize(.small)
-                            .tint(themeManager.accentColor)
+                            .tint(Color.primary.opacity(0.45))
                     }
 
                     Divider().opacity(0.35)
@@ -250,7 +252,7 @@ struct NewTaskSheetView: View {
                             .labelsHidden()
                             .toggleStyle(.switch)
                             .controlSize(.small)
-                            .tint(themeManager.accentColor)
+                            .tint(Color.primary.opacity(0.45))
                     }
                 }
                 .padding(14)

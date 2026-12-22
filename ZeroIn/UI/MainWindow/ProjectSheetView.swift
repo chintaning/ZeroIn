@@ -66,10 +66,9 @@ struct ProjectSheetView: View {
                         .foregroundStyle(.tertiary)
 
                     HStack(spacing: 9) {
-                        Circle()
-                            .fill(Color(hex: colorHex))
-                            .frame(width: 10, height: 10)
-                            .animation(.snappy(duration: 0.18), value: colorHex)
+                        Image(systemName: "folder.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
 
                         TextField("Project name...", text: $name)
                             .textFieldStyle(.plain)
@@ -84,50 +83,6 @@ struct ProjectSheetView: View {
                 .background(
                     RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                         .fill(ZeroInUI.cardSurface(for: colorScheme))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                        .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                )
-
-                // Color Picker Bento Card
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("COLOR")
-                        .font(.caption2.weight(.bold))
-                        .tracking(0.8)
-                        .foregroundStyle(.tertiary)
-
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
-                        ForEach(ProjectPalette.options) { option in
-                            let isSelected = colorHex == option.hex
-                            Button {
-                                withAnimation(.snappy(duration: 0.18)) {
-                                    colorHex = option.hex
-                                }
-                            } label: {
-                                ZStack {
-                                    Circle()
-                                        .fill(Color(hex: option.hex))
-                                        .frame(width: 24, height: 24)
-                                        .scaleEffect(isSelected ? 0.92 : 1.0)
-                                    if isSelected {
-                                        Circle()
-                                            .strokeBorder(Color.primary, lineWidth: 2)
-                                            .frame(width: 30, height: 30)
-                                    }
-                                }
-                                .frame(width: 32, height: 32)
-                                .contentShape(Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .help(option.name)
-                        }
-                    }
-                }
-                .padding(14)
-                .background(
-                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                        .fill(ZeroInUI.bentoSurface(for: colorScheme))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)

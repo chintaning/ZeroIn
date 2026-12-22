@@ -435,10 +435,7 @@ private struct KanbanCardView: View {
     }
 
     private var accentColor: Color {
-        if let project = task.project {
-            return Color(hex: project.colorHex)
-        }
-        return ZeroInUI.columnAccent(for: task.status)
+        ZeroInUI.columnAccent(for: task.status)
     }
 
     var body: some View {
@@ -522,7 +519,7 @@ private struct KanbanCardView: View {
                     if task.isToday {
                         Image(systemName: "star.fill")
                             .font(.system(size: 10))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(.primary)
                     }
 
                     if let dueDate = task.dueDate {

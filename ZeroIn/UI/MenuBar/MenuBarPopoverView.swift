@@ -431,14 +431,14 @@ struct MenuBarPopoverView: View {
                             } label: {
                                 HStack(spacing: 4) {
                                     Circle()
-                                        .fill(Color(hex: project.colorHex))
+                                        .fill(Color.primary.opacity(0.6))
                                         .frame(width: 6, height: 6)
                                     Text("#\(project.name)")
                                         .font(.caption2.weight(.medium))
                                 }
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
-                                .background(Capsule().fill(Color(hex: project.colorHex).opacity(0.14)))
+                                .background(Capsule().fill(Color.primary.opacity(0.08)))
                             }
                             .buttonStyle(.plain)
                         }
@@ -507,7 +507,7 @@ struct MenuBarPopoverView: View {
                            let project = projects.first(where: { $0.id == id }),
                            !filterUnassignedOnly {
                             Circle()
-                                .fill(Color(hex: project.colorHex))
+                                .fill(Color.primary.opacity(0.6))
                                 .frame(width: 6, height: 6)
                         }
                         Text(selectedProjectLabel)
@@ -640,7 +640,7 @@ private struct MenuBarTaskRow: View {
                         if task.isToday {
                             Image(systemName: "star.fill")
                                 .font(.system(size: 8))
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(.primary)
                         }
                     }
                 }
