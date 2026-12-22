@@ -174,10 +174,10 @@ struct TaskDetailView: View {
                         systemImage: isRunning ? "pause.fill" : "play.fill"
                     )
                     .font(.callout.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
-                    .background(Capsule().fill(accentColor))
+                    .background(Capsule().fill(Color.primary))
                 }
                 .buttonStyle(.plain)
 

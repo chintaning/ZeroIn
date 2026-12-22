@@ -244,18 +244,20 @@ struct MenuBarPopoverView: View {
     }
 
     private func activeFocusHeroCard(for activeTask: TaskItem) -> some View {
-            HStack(spacing: 12) {
+            let accent = themeManager.accentFill(for: colorScheme)
+            let accentFg = themeManager.accentForeground(for: colorScheme)
+            return HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         ZStack {
                             Circle()
-                                .fill(.white.opacity(0.45))
+                                .fill(accentFg.opacity(0.45))
                                 .frame(width: 12, height: 12)
                                 .scaleEffect(pulseAnimation ? 1.45 : 0.85)
                                 .opacity(pulseAnimation ? 0.0 : 0.9)
                                 .animation(.easeOut(duration: 1.3).repeatForever(autoreverses: false), value: pulseAnimation)
                             Circle()
-                                .fill(.white)
+                                .fill(accentFg)
                                 .frame(width: 7, height: 7)
                         }
                         .onAppear { pulseAnimation = true }
@@ -263,20 +265,20 @@ struct MenuBarPopoverView: View {
                         Text(activeTask.project?.name.uppercased() ?? "FOCUSING")
                             .font(.caption2.weight(.bold))
                             .tracking(0.8)
-                            .foregroundStyle(.white.opacity(0.88))
+                            .foregroundStyle(accentFg.opacity(0.75))
                             .lineLimit(1)
                     }
 
                     Text(activeTask.title)
                         .font(.system(.callout, design: .rounded).weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(accentFg)
                         .lineLimit(1)
 
                     Text(timerEngine.focusMode == .pomodoro
                          ? "Pomodoro · Total \(TimeFormatting.formatClock(timerEngine.activeTaskCumulativeElapsed))"
                          : "Session \(TimeFormatting.formatClock(timerEngine.activeSessionElapsed))")
                         .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(accentFg.opacity(0.72))
                 }
 
                 Spacer(minLength: 8)
@@ -289,7 +291,7 @@ struct MenuBarPopoverView: View {
                     ))
                         .font(.system(size: 23, weight: .light, design: .rounded).monospacedDigit())
                         .contentTransition(.numericText())
-                        .foregroundStyle(.white)
+                        .foregroundStyle(accentFg)
 
                     HStack(spacing: 6) {
                         Button {
@@ -297,11 +299,11 @@ struct MenuBarPopoverView: View {
                         } label: {
                             Image(systemName: "pause.fill")
                                 .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(accentFg)
                                 .frame(width: 26, height: 24)
                                 .background(
                                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(.white.opacity(0.22))
+                                        .fill(accentFg.opacity(0.16))
                                 )
                         }
                         .buttonStyle(.plain)
@@ -312,11 +314,11 @@ struct MenuBarPopoverView: View {
                         } label: {
                             Image(systemName: "checkmark")
                                 .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(themeManager.accentColor)
+                                .foregroundStyle(accent)
                                 .frame(width: 26, height: 24)
                                 .background(
                                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(.white)
+                                        .fill(accentFg)
                                 )
                         }
                         .buttonStyle(.plain)
@@ -327,7 +329,7 @@ struct MenuBarPopoverView: View {
             .padding(12)
             .background(
                 RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                    .fill(themeManager.accentHeroGradient)
+                    .fill(accent)
             )
     }
 
@@ -400,10 +402,10 @@ struct MenuBarPopoverView: View {
                     } label: {
                         Text("↵")
                             .font(.caption2.weight(.bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(themeManager.accentForeground(for: colorScheme))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 3)
-                            .background(RoundedRectangle(cornerRadius: 5).fill(themeManager.accentColor))
+                            .background(RoundedRectangle(cornerRadius: 5).fill(themeManager.accentFill(for: colorScheme)))
                     }
                     .buttonStyle(.plain)
                     .help("Return: Add · ⌘Return: Add & Start")
@@ -568,6 +570,8 @@ struct MenuBarPopoverView: View {
 
 private struct MenuBarTaskRow: View {
     @Environment(TimerEngine.self) private var timerEngine
+    @Environment(ThemeManager.self) private var themeManager
+    @Environment(\.colorScheme) private var colorScheme
 
     let task: TaskItem
     @State private var isHovered = false
@@ -581,10 +585,7 @@ private struct MenuBarTaskRow: View {
     }
 
     private var accentColor: Color {
-        if let project = task.project {
-            return Color(hex: project.colorHex)
-        }
-        return .accentColor
+        themeManager.accentColor
     }
 
     var body: some View {
@@ -611,7 +612,7 @@ private struct MenuBarTaskRow: View {
                         if let project = task.project {
                             HStack(spacing: 4) {
                                 Circle()
-                                    .fill(Color(hex: project.colorHex))
+                                    .fill(Color.primary.opacity(0.55))
                                     .frame(width: 5.5, height: 5.5)
                                 Text(project.name)
                                     .lineLimit(1)
@@ -662,11 +663,11 @@ private struct MenuBarTaskRow: View {
                 Image(systemName: isRunning ? "pause.fill" : "play.fill")
                     .font(.system(size: 10, weight: .bold))
                     .contentTransition(.symbolEffect(.replace))
-                    .foregroundStyle(isRunning ? .white : (isHovered ? .white : .secondary))
+                    .foregroundStyle((isRunning || isHovered) ? themeManager.accentForeground(for: colorScheme) : .secondary)
                     .frame(width: 24, height: 24)
                     .background(
                         Circle()
-                            .fill(isRunning ? accentColor : (isHovered ? accentColor : Color.primary.opacity(0.06)))
+                            .fill((isRunning || isHovered) ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.06))
                     )
             }
             .buttonStyle(.plain)
@@ -772,7 +773,7 @@ private struct MenuBarBentoTile: View {
     let onExpand: () -> Void
 
     private var accentColor: Color {
-        project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+        themeManager.accentColor
     }
 
     private var totalDuration: TimeInterval {

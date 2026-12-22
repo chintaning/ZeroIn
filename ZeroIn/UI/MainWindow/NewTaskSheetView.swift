@@ -57,11 +57,11 @@ struct NewTaskSheetView: View {
                     HStack(spacing: 8) {
                         ZStack {
                             Circle()
-                                .fill(themeManager.accentHeroGradient)
+                                .fill(themeManager.accentFill(for: colorScheme))
                                 .frame(width: 24, height: 24)
                             Image(systemName: "plus")
                                 .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(themeManager.accentForeground(for: colorScheme))
                         }
                         Text("New Task")
                             .font(.system(.title3, design: .rounded).weight(.bold))
@@ -286,14 +286,14 @@ struct NewTaskSheetView: View {
                             Text(startTimer ? "Add & Start" : "Add Task")
                                 .font(.callout.weight(.semibold))
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(canCreate ? themeManager.accentForeground(for: colorScheme) : .secondary)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(
                             Capsule().fill(
                                 canCreate
-                                    ? AnyShapeStyle(themeManager.accentHeroGradient)
-                                    : AnyShapeStyle(Color.primary.opacity(0.18))
+                                    ? themeManager.accentFill(for: colorScheme)
+                                    : Color.primary.opacity(0.12)
                             )
                         )
                     }

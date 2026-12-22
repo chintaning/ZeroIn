@@ -277,16 +277,16 @@ struct HistoryView: View {
                         .font(.system(size: 8.5, weight: .bold))
                         .opacity(0.85)
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(themeManager.accentForeground(for: colorScheme))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6.5)
                 .background(
                     Capsule()
-                        .fill(themeManager.accentHeroGradient)
+                        .fill(themeManager.accentFill(for: colorScheme))
                 )
                 .overlay(
                     Capsule()
-                        .strokeBorder(.white.opacity(0.18), lineWidth: 1)
+                        .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
                 )
                 .shadow(color: themeManager.accentColor.opacity(0.28), radius: 6, y: 2)
                 .contentShape(Capsule())
@@ -454,23 +454,25 @@ struct HistoryView: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                // Hero Gradient Time Card
+                // Hero Monochrome Time Card
+                let accent = themeManager.accentFill(for: colorScheme)
+                let accentFg = themeManager.accentForeground(for: colorScheme)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Total Time Logged")
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(accentFg.opacity(0.75))
                     Text(TimeFormatting.formatClock(totalFilteredDuration))
                         .font(.system(size: 28, weight: .light, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.white)
+                        .foregroundStyle(accentFg)
                     Text("\(dateRange.rawValue) · \(filteredSessions.count) session\(filteredSessions.count == 1 ? "" : "s")")
                         .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(accentFg.opacity(0.72))
                 }
                 .padding(14)
                 .frame(minWidth: 230, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                        .fill(themeManager.accentHeroGradient)
+                        .fill(accent)
                 )
 
                 // Tasks Bento Card
@@ -828,11 +830,11 @@ struct HistoryView: View {
                             } label: {
                                 Image(systemName: isRunning ? "pause.fill" : "play.fill")
                                     .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(isRunning ? .white : .secondary)
+                                    .foregroundStyle(isRunning ? themeManager.accentForeground(for: colorScheme) : .secondary)
                                     .frame(width: 28, height: 28)
                                     .background(
                                         Circle()
-                                            .fill(isRunning ? themeManager.accentColor : Color.primary.opacity(0.07))
+                                            .fill(isRunning ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.07))
                                     )
                             }
                             .buttonStyle(.plain)

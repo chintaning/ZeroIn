@@ -52,8 +52,8 @@ final class ThemeManager {
         static let appearanceMode = "zeroin.theme.appearanceMode"
     }
 
-    static let purpleHex = "#4E2BCD"
-    static let purpleLightHex = "#6B46E5"
+    static let monoLightHex = "#0B0B0E"
+    static let monoDarkHex = "#FFFFFF"
 
     private let userDefaults: UserDefaults
 
@@ -71,18 +71,26 @@ final class ThemeManager {
     }
 
     var accentHex: String {
-        Self.purpleHex
+        Self.monoDarkHex
     }
 
     var accentColor: Color {
-        Color(hex: Self.purpleHex)
+        Color.primary
+    }
+
+    func accentFill(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color.white : Color(hex: Self.monoLightHex)
+    }
+
+    func accentForeground(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color(hex: Self.monoLightHex) : Color.white
     }
 
     var accentHeroGradient: LinearGradient {
         LinearGradient(
-            colors: [Color(hex: "#4E2BCD"), Color(hex: "#6B46E5")],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
+            colors: [Color.primary, Color.primary.opacity(0.88)],
+            startPoint: .top,
+            endPoint: .bottom
         )
     }
 

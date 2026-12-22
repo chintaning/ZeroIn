@@ -279,12 +279,11 @@ struct BentoWorkspaceView: View {
                     Text("New Task")
                         .font(.caption.weight(.semibold))
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(themeManager.accentForeground(for: colorScheme))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6.5)
-                .background(Capsule().fill(themeManager.accentHeroGradient))
-                .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1))
-                .shadow(color: themeManager.accentColor.opacity(0.25), radius: 6, y: 2)
+                .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
                 .contentShape(Capsule())
                 .fixedSize()
             }
@@ -442,7 +441,7 @@ struct BentoWorkspaceView: View {
                 HStack(spacing: 3.5) {
                     ForEach(0..<segmentCount, id: \.self) { idx in
                         Capsule()
-                            .fill(idx < filledSegments ? AnyShapeStyle(themeManager.accentHeroGradient) : AnyShapeStyle(Color.primary.opacity(0.14)))
+                            .fill(idx < filledSegments ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.14))
                             .frame(width: 4, height: 18)
                     }
                 }
@@ -452,10 +451,10 @@ struct BentoWorkspaceView: View {
                 Text("\(percent)%")
                     .font(.caption.monospacedDigit().weight(.bold))
                     .contentTransition(.numericText())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(themeManager.accentForeground(for: colorScheme))
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
-                    .background(Capsule().fill(themeManager.accentHeroGradient))
+                    .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
             }
             .animation(.snappy(duration: 0.22), value: completedToday)
             .animation(.snappy(duration: 0.22), value: totalToday)
@@ -463,7 +462,7 @@ struct BentoWorkspaceView: View {
         .padding(16)
         .background(
             RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.28) : Color.white.opacity(0.32))
+                .fill(ZeroInUI.bentoSurface(for: colorScheme))
         )
         .overlay(
             RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
@@ -500,7 +499,8 @@ struct BentoWorkspaceView: View {
     // MARK: - Expanded Project Bento View
 
     private func expandedProjectDetail(project: Project?, tasks: [TaskItem]) -> some View {
-        let accent = project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+        let accent = themeManager.accentFill(for: colorScheme)
+        let accentFg = themeManager.accentForeground(for: colorScheme)
         let allProjectTasks = allTasks.filter { task in
             guard !task.isArchived else { return false }
             if let project { return task.project?.id == project.id }
@@ -569,34 +569,33 @@ struct BentoWorkspaceView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Time Tracked")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(accentFg.opacity(0.75))
 
                         Text(TimeFormatting.formatCompact(totalTracked))
                             .font(.system(size: 28, weight: .light, design: .rounded).monospacedDigit())
                             .contentTransition(.numericText())
-                            .foregroundStyle(.white)
+                            .foregroundStyle(accentFg)
 
                         HStack(spacing: 10) {
                             HStack(spacing: 3) {
                                 ForEach(0..<segmentCount, id: \.self) { idx in
                                     Capsule()
-                                        .fill(idx < filledSegments ? .white : .white.opacity(0.28))
+                                        .fill(idx < filledSegments ? accentFg : accentFg.opacity(0.25))
                                         .frame(width: 3.5, height: 14)
                                 }
                             }
                             Spacer(minLength: 4)
                             Text("\(percent)%")
                                 .font(.caption2.monospacedDigit().weight(.bold))
-                                .foregroundStyle(themeManager.accentColor)
+                                .foregroundStyle(accent)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(Capsule().fill(.white))
+                                .background(Capsule().fill(accentFg))
                         }
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous).fill(themeManager.accentHeroGradient))
-                    .shadow(color: themeManager.accentColor.opacity(0.22), radius: 10, y: 4)
+                    .background(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous).fill(accent))
 
                     // 2. Task Completion Progress Tile
                     VStack(alignment: .leading, spacing: 14) {
@@ -705,18 +704,19 @@ struct BentoWorkspaceView: View {
     // MARK: - Pinned Bottom Now Focusing Pill
 
     private func nowFocusingDock(for activeTask: TaskItem) -> some View {
-        let accent = activeTask.project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+        let accent = themeManager.accentFill(for: colorScheme)
+        let accentFg = themeManager.accentForeground(for: colorScheme)
 
         return HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(.white.opacity(0.45))
+                    .fill(accentFg.opacity(0.45))
                     .frame(width: 12, height: 12)
                     .scaleEffect(pulseAnimation ? 1.45 : 0.85)
                     .opacity(pulseAnimation ? 0.0 : 0.9)
                     .animation(.easeOut(duration: 1.3).repeatForever(autoreverses: false), value: pulseAnimation)
                 Circle()
-                    .fill(.white)
+                    .fill(accentFg)
                     .frame(width: 7, height: 7)
             }
             .onAppear { pulseAnimation = true }
@@ -725,10 +725,10 @@ struct BentoWorkspaceView: View {
                 Text(activeTask.project?.name.uppercased() ?? "FOCUSING")
                     .font(.caption2.weight(.bold))
                     .tracking(0.8)
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(accentFg.opacity(0.70))
                 Text(activeTask.title)
                     .font(.system(.callout, design: .rounded).weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(accentFg)
                     .lineLimit(1)
             }
             .padding(.top, 1.5)
@@ -737,7 +737,7 @@ struct BentoWorkspaceView: View {
             }
 
             Rectangle()
-                .fill(.white.opacity(0.22))
+                .fill(accentFg.opacity(0.22))
                 .frame(width: 1, height: 20)
 
             Text(TimeFormatting.formatClock(
@@ -747,7 +747,7 @@ struct BentoWorkspaceView: View {
             ))
             .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
             .contentTransition(.numericText())
-            .foregroundStyle(.white)
+            .foregroundStyle(accentFg)
 
             HStack(spacing: 6) {
                 Button {
@@ -757,9 +757,9 @@ struct BentoWorkspaceView: View {
                 } label: {
                     Image(systemName: "pause.fill")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(accentFg)
                         .frame(width: 28, height: 28)
-                        .background(Circle().fill(.white.opacity(0.22)))
+                        .background(Circle().fill(accentFg.opacity(0.16)))
                 }
                 .buttonStyle(.plain)
 
@@ -772,7 +772,7 @@ struct BentoWorkspaceView: View {
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(accent)
                         .frame(width: 28, height: 28)
-                        .background(Circle().fill(.white))
+                        .background(Circle().fill(accentFg))
                 }
                 .buttonStyle(.plain)
             }
@@ -780,17 +780,9 @@ struct BentoWorkspaceView: View {
         .padding(.leading, 14)
         .padding(.trailing, 9)
         .padding(.vertical, 8)
-        .background(
-            Capsule().fill(
-                LinearGradient(
-                    colors: [accent, accent.opacity(0.85)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-        )
-        .overlay(Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 1))
-        .shadow(color: .black.opacity(0.24), radius: 14, y: 6)
+        .background(Capsule().fill(accent))
+        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
     }
 }
 
@@ -813,7 +805,7 @@ private struct ProjectBentoTile: View {
     @State private var isHovered = false
 
     private var accentColor: Color {
-        project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+        themeManager.accentColor
     }
 
     private var totalTracked: TimeInterval {
@@ -965,6 +957,7 @@ private struct ProjectBentoTile: View {
 
 private struct BentoTaskChip: View {
     @Environment(TimerEngine.self) private var timerEngine
+    @Environment(ThemeManager.self) private var themeManager
     @Environment(\.colorScheme) private var colorScheme
 
     let task: TaskItem
@@ -1039,11 +1032,11 @@ private struct BentoTaskChip: View {
                 Image(systemName: isRunning ? "pause.fill" : "play.fill")
                     .font(.system(size: 9, weight: .bold))
                     .contentTransition(.symbolEffect(.replace))
-                    .foregroundStyle(isRunning ? .white : (isHovered ? .white : .secondary))
+                    .foregroundStyle((isRunning || isHovered) ? themeManager.accentForeground(for: colorScheme) : .secondary)
                     .frame(width: 24, height: 24)
                     .background(
                         Circle()
-                            .fill(isRunning ? accentColor : (isHovered ? accentColor : Color.primary.opacity(0.07)))
+                            .fill((isRunning || isHovered) ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.07))
                     )
             }
             .buttonStyle(.plain)

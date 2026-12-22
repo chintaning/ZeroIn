@@ -6,27 +6,27 @@ enum ZeroInUI {
     static let columnCornerRadius: CGFloat = 16
 
     static var hairlineBorder: Color {
-        Color.primary.opacity(0.08)
+        Color.primary.opacity(0.10)
     }
 
     static func canvasBackground(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: "#0D1117") : Color(hex: "#F4F6FB")
+        colorScheme == .dark ? Color(hex: "#08080A") : Color(hex: "#F6F6F8")
     }
 
     static func cardSurface(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: "#1B212E") : Color.white
+        colorScheme == .dark ? Color(hex: "#16161A") : Color.white
     }
 
     static func columnSurface(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: "#121721").opacity(0.58) : Color.white.opacity(0.60)
+        colorScheme == .dark ? Color(hex: "#101013").opacity(0.85) : Color.white.opacity(0.85)
     }
 
     static func sidebarSurface(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: "#161B24").opacity(0.62) : Color.white.opacity(0.64)
+        colorScheme == .dark ? Color(hex: "#111114").opacity(0.88) : Color.white.opacity(0.88)
     }
 
     static func bentoSurface(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: "#161B24").opacity(0.64) : Color.white.opacity(0.66)
+        colorScheme == .dark ? Color(hex: "#111114").opacity(0.86) : Color.white.opacity(0.90)
     }
 
     static var subtleSurface: Color {
@@ -40,18 +40,17 @@ enum ZeroInUI {
     static func columnAccent(for status: TaskStatus) -> Color {
         switch status {
         case .todo:
-            return Color(hex: "#4E2BCD") // Purple
+            return Color.primary // Monochrome
         case .inProgress:
-            return Color(hex: "#0EA5E9") // Sky Blue
+            return Color.primary.opacity(0.65)
         case .done:
-            return Color(hex: "#10B981") // Emerald
+            return Color(hex: "#10B981") // Semantic Emerald
         }
     }
 }
 
 struct AmbientBoardBackground: View {
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(ThemeManager.self) private var themeManager
 
     var gradientEndRadius: CGFloat = 680
     var bottomOpacityScale: Double = 1.0
@@ -60,30 +59,10 @@ struct AmbientBoardBackground: View {
         ZStack {
             ZeroInUI.canvasBackground(for: colorScheme)
 
-            LinearGradient(
-                colors: [
-                    Color.clear,
-                    Color.clear,
-                    themeManager.accentColor.opacity((colorScheme == .dark ? 0.16 : 0.10) * bottomOpacityScale)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-
-            RadialGradient(
-                colors: [
-                    themeManager.accentColor.opacity((colorScheme == .dark ? 0.22 : 0.14) * bottomOpacityScale),
-                    Color.clear
-                ],
-                center: .bottom,
-                startRadius: 20,
-                endRadius: gradientEndRadius
-            )
-
             if let grainImage = GrainTexture.sharedTile {
                 Image(nsImage: grainImage)
                     .resizable(resizingMode: .tile)
-                    .opacity(colorScheme == .dark ? 0.05 : 0.035)
+                    .opacity(colorScheme == .dark ? 0.035 : 0.025)
                     .blendMode(.overlay)
                     .allowsHitTesting(false)
             }
@@ -178,18 +157,18 @@ struct ProjectBadge: View {
     var body: some View {
         HStack(spacing: 4) {
             Circle()
-                .fill(Color(hex: project.colorHex))
+                .fill(Color.primary.opacity(0.65))
                 .frame(width: 6, height: 6)
             Text(project.name)
                 .lineLimit(1)
         }
         .font(.caption2.weight(.semibold))
-        .foregroundStyle(Color(hex: project.colorHex))
+        .foregroundStyle(.secondary)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(
             Capsule()
-                .fill(Color(hex: project.colorHex).opacity(0.13))
+                .fill(Color.primary.opacity(0.07))
         )
     }
 }

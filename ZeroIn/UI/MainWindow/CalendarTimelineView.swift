@@ -355,10 +355,10 @@ struct CalendarTimelineView: View {
 
                             Text(day.formatted(.dateTime.day()))
                                 .font(.caption.monospacedDigit().weight(.bold))
-                                .foregroundStyle(isToday ? .white : .primary)
+                                .foregroundStyle(isToday ? themeManager.accentForeground(for: colorScheme) : .primary)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(Capsule().fill(isToday ? themeManager.accentColor : Color.clear))
+                                .background(Capsule().fill(isToday ? themeManager.accentFill(for: colorScheme) : Color.clear))
                         }
 
                         HStack(spacing: 5) {
@@ -482,10 +482,10 @@ struct CalendarTimelineView: View {
                                     HStack {
                                         Text(day.formatted(.dateTime.day()))
                                             .font(.caption.monospacedDigit().weight(.bold))
-                                            .foregroundStyle(isToday ? .white : .primary)
+                                            .foregroundStyle(isToday ? themeManager.accentForeground(for: colorScheme) : .primary)
                                             .padding(.horizontal, isToday ? 6 : 0)
                                             .padding(.vertical, isToday ? 2 : 0)
-                                            .background(Capsule().fill(isToday ? themeManager.accentColor : Color.clear))
+                                            .background(Capsule().fill(isToday ? themeManager.accentFill(for: colorScheme) : Color.clear))
 
                                         Spacer()
 
@@ -506,10 +506,9 @@ struct CalendarTimelineView: View {
 
                                     if !blocks.isEmpty {
                                         HStack(spacing: 3) {
-                                            ForEach(blocks.prefix(4)) { block in
-                                                let color = block.task.project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+                                            ForEach(blocks.prefix(4)) { _ in
                                                 Capsule()
-                                                    .fill(color)
+                                                    .fill(themeManager.accentColor.opacity(0.65))
                                                     .frame(height: 4)
                                             }
                                         }
@@ -519,7 +518,7 @@ struct CalendarTimelineView: View {
                                 .frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading)
                                 .background(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.32) : Color.white.opacity(0.40))
+                                        .fill(ZeroInUI.bentoSurface(for: colorScheme))
                                 )
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -589,7 +588,7 @@ struct CalendarTimelineView: View {
     }
 
     private func timelineBlockCard(_ block: TimelineSessionBlock, isCompact: Bool) -> some View {
-        let color = block.task.project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
+        let color = themeManager.accentColor
         let topOffset = CGFloat(block.startMinuteOfDay / 60.0) * hourHeight
         let rawHeight = CGFloat(block.durationMinutes / 60.0) * hourHeight
         let blockHeight = max(isCompact ? 20 : 24, rawHeight)

@@ -217,10 +217,10 @@ struct UpdateSheetView: View {
                 } label: {
                     Text(canAutoInstall ? "Install & Relaunch" : "Download Update")
                         .font(.callout.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(themeManager.accentForeground(for: colorScheme))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
-                        .background(Capsule().fill(themeManager.accentHeroGradient))
+                        .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.defaultAction)
@@ -248,10 +248,10 @@ struct UpdateSheetView: View {
                 } label: {
                     Text("Check Again")
                         .font(.callout.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(themeManager.accentForeground(for: colorScheme))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
-                        .background(Capsule().fill(themeManager.accentHeroGradient))
+                        .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
                 }
                 .buttonStyle(.plain)
             }

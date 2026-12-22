@@ -32,11 +32,11 @@ struct ProjectSheetView: View {
                     HStack(spacing: 8) {
                         ZStack {
                             Circle()
-                                .fill(themeManager.accentHeroGradient)
+                                .fill(themeManager.accentFill(for: colorScheme))
                                 .frame(width: 24, height: 24)
                             Image(systemName: existingProject == nil ? "folder.badge.plus" : "folder")
                                 .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(themeManager.accentForeground(for: colorScheme))
                         }
                         Text(existingProject == nil ? "New Project" : "Edit Project")
                             .font(.system(.title3, design: .rounded).weight(.bold))
@@ -158,12 +158,12 @@ struct ProjectSheetView: View {
                             Text(existingProject == nil ? "Create Project" : "Save")
                                 .font(.callout.weight(.semibold))
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(themeManager.accentForeground(for: colorScheme))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(
                             Capsule()
-                                .fill(themeManager.accentHeroGradient)
+                                .fill(themeManager.accentFill(for: colorScheme))
                                 .opacity(canSave ? 1.0 : 0.45)
                         )
                         .contentShape(Capsule())

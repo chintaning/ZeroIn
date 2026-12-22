@@ -128,11 +128,9 @@ final class MenuBarController: NSObject {
                 ? timerEngine.pomodoroRemaining
                 : timerEngine.activeTaskCumulativeElapsed
             let timeText = TimeFormatting.formatClock(elapsed)
-            let pillColor = activeTask.project.map { NSColor(Color(hex: $0.colorHex)) } ?? NSColor(themeManager.accentColor)
             let pillImage = renderMenuBarPillImage(
                 title: activeTask.title,
-                timeText: timeText,
-                accentColor: pillColor
+                timeText: timeText
             )
             button.attributedTitle = NSAttributedString(string: "")
             button.image = pillImage
@@ -146,7 +144,7 @@ final class MenuBarController: NSObject {
         }
     }
 
-    private func renderMenuBarPillImage(title: String, timeText: String, accentColor: NSColor) -> NSImage {
+    private func renderMenuBarPillImage(title: String, timeText: String) -> NSImage {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let displayTitle = trimmed.isEmpty ? "Focusing" : trimmed
 
@@ -177,14 +175,11 @@ final class MenuBarController: NSObject {
         let size = NSSize(width: totalWidth, height: height)
         let image = NSImage(size: size, flipped: false) { rect in
             let pillPath = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: height / 2, yRadius: height / 2)
-            let gradient = NSGradient(
-                starting: accentColor,
-                ending: accentColor.blended(withFraction: 0.22, of: .white) ?? accentColor
-            )
-            gradient?.draw(in: pillPath, angle: 0)
+            NSColor(srgbRed: 0.08, green: 0.08, blue: 0.10, alpha: 0.94).setFill()
+            pillPath.fill()
 
-            NSColor.white.withAlphaComponent(0.22).setStroke()
-            pillPath.lineWidth = 0.75
+            NSColor.white.withAlphaComponent(0.32).setStroke()
+            pillPath.lineWidth = 0.85
             pillPath.stroke()
 
             // Pulsing-style solid white dot
