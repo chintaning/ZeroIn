@@ -83,13 +83,14 @@ final class HotKeyService {
 
         guard status == noErr else { return }
 
-        let modifiers = UInt32(cmdKey | shiftKey)
+        let trayModifiers = UInt32(cmdKey | shiftKey | optionKey)
+        let timerModifiers = UInt32(cmdKey | shiftKey)
 
-        // ⌘⇧Space (kVK_Space = 49)
+        // ⌘⇧⌥Space (kVK_Space = 49)
         let trayID = EventHotKeyID(signature: Self.signature, id: Self.trayHotKeyID)
         RegisterEventHotKey(
             UInt32(kVK_Space),
-            modifiers,
+            trayModifiers,
             trayID,
             GetApplicationEventTarget(),
             0,
@@ -100,7 +101,7 @@ final class HotKeyService {
         let timerID = EventHotKeyID(signature: Self.signature, id: Self.timerHotKeyID)
         RegisterEventHotKey(
             UInt32(kVK_ANSI_P),
-            modifiers,
+            timerModifiers,
             timerID,
             GetApplicationEventTarget(),
             0,
