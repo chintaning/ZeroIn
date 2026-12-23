@@ -160,6 +160,9 @@ struct QuickAddSpotlightView: View {
                 .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.45), radius: 28, y: 12)
+        .padding(.horizontal, 44)
+        .padding(.top, 24)
+        .padding(.bottom, 52)
         .preferredColorScheme(themeManager.appearanceMode.colorScheme)
         .tint(themeManager.accentColor)
         .onAppear {

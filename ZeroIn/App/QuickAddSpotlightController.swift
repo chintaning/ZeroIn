@@ -70,13 +70,13 @@ final class QuickAddSpotlightController {
         let hosting = NSHostingController(rootView: rootView)
         panel.contentViewController = hosting
         let fittingSize = hosting.view.fittingSize
-        let width = max(560, fittingSize.width)
-        let height = max(62, fittingSize.height)
+        let width = max(648, fittingSize.width)
+        let height = max(138, fittingSize.height)
 
         if let screen = NSScreen.main ?? NSScreen.screens.first {
             let frame = screen.visibleFrame
             let x = frame.midX - width / 2
-            let y = frame.maxY - frame.height * 0.28 - height
+            let y = frame.maxY - frame.height * 0.28 - height + 24
             panel.setFrame(NSRect(x: x, y: y, width: width, height: height), display: true)
         }
 
