@@ -18,10 +18,12 @@ struct KanbanBoardView: View {
         GeometryReader { geometry in
             let statuses = statusStore.orderedStatuses
             let horizontalPadding: CGFloat = 18
-            let columnSpacing: CGFloat = 14
-            let availableWidth = max(780, geometry.size.width - horizontalPadding * 2)
+            let columnSpacing: CGFloat = 12
+            let addColumnWidth: CGFloat = 104
+            let availableWidth = max(680, geometry.size.width - horizontalPadding * 2)
             let visibleColumns = max(3, min(statuses.count, 4))
-            let columnWidth = max(255, (availableWidth - columnSpacing * CGFloat(visibleColumns - 1)) / CGFloat(visibleColumns))
+            let widthBudget = availableWidth - addColumnWidth - columnSpacing * CGFloat(visibleColumns)
+            let columnWidth = min(272, max(226, widthBudget / CGFloat(visibleColumns)))
 
             ZStack {
                 Color.clear
@@ -30,29 +32,60 @@ struct KanbanBoardView: View {
                         selectedTask = nil
                     }
 
-                ScrollView(.horizontal, showsIndicators: true) {
-                    HStack(alignment: .top, spacing: columnSpacing) {
-                        ForEach(statuses) { status in
-                            KanbanColumnView(
-                                status: status,
-                                allStatuses: statuses,
-                                tasks: tasksForStatus(status),
-                                allScopedTasks: tasks,
-                                showProjectBadge: showProjectBadge,
-                                defaultProject: defaultProject,
-                                markTodayOnAdd: markTodayOnAdd,
-                                selectedTask: $selectedTask,
-                                statusStore: statusStore,
-                                onOpenCustomizer: { isShowingStatusCustomizer = true }
-                            )
-                            .frame(width: columnWidth)
-                        }
+                VStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        Text("\(statuses.count) Statuses")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
 
-                        addStatusColumnButton
+                        Spacer()
+
+                        Button {
+                            isShowingStatusCustomizer = true
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "slider.horizontal.3")
+                                    .font(.system(size: 11, weight: .semibold))
+                                Text("Customize Statuses")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
                     }
                     .padding(.horizontal, horizontalPadding)
-                    .padding(.vertical, 16)
-                    .frame(minHeight: geometry.size.height, alignment: .top)
+                    .padding(.top, 10)
+                    .padding(.bottom, 4)
+
+                    ScrollView(.horizontal, showsIndicators: true) {
+                        HStack(alignment: .top, spacing: columnSpacing) {
+                            ForEach(statuses) { status in
+                                KanbanColumnView(
+                                    status: status,
+                                    allStatuses: statuses,
+                                    tasks: tasksForStatus(status),
+                                    allScopedTasks: tasks,
+                                    showProjectBadge: showProjectBadge,
+                                    defaultProject: defaultProject,
+                                    markTodayOnAdd: markTodayOnAdd,
+                                    selectedTask: $selectedTask,
+                                    statusStore: statusStore,
+                                    onOpenCustomizer: { isShowingStatusCustomizer = true }
+                                )
+                                .frame(width: columnWidth)
+                            }
+
+                            addStatusColumnButton
+                        }
+                        .padding(.horizontal, horizontalPadding)
+                        .padding(.vertical, 10)
+                        .frame(minHeight: max(260, geometry.size.height - 40), alignment: .top)
+                    }
                 }
             }
         }

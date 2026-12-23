@@ -502,8 +502,8 @@ struct BentoWorkspaceView: View {
     // MARK: - Top Bar
 
     private var topBar: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 9) {
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
                     .interpolation(.high)
@@ -570,7 +570,7 @@ struct BentoWorkspaceView: View {
                 .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
             }
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 4)
 
             // Search Pill
             if activeTab != .history && activeTab != .calendar {
@@ -581,7 +581,7 @@ struct BentoWorkspaceView: View {
                     TextField("Filter tiles & tasks...", text: $searchText)
                         .textFieldStyle(.plain)
                         .font(.callout)
-                        .frame(width: 155)
+                        .frame(minWidth: 105, idealWidth: 145, maxWidth: 170)
                         .focused($isSearchFocused)
                     if !searchText.isEmpty {
                         Button {

@@ -80,6 +80,7 @@ struct MainWindowView: View {
                         activeSheet = .editProject(project)
                     }
                 )
+                .frame(minWidth: 960, minHeight: 620)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea(.container, edges: .top)
 
