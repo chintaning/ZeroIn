@@ -76,6 +76,7 @@ struct BentoWorkspaceView: View {
     @State private var statusFilter: BentoStatusFilter = .all
     @State private var sortOption: BentoSortOption = .defaultOrder
     @State private var pulseAnimation = false
+    @State private var isShowingWrapUpSheet = false
     @FocusState private var isSearchFocused: Bool
 
     private var activeFilterCount: Int {
@@ -271,6 +272,9 @@ struct BentoWorkspaceView: View {
                 isSearchFocused = false
                 NSApp.keyWindow?.makeFirstResponder(nil)
             }
+        }
+        .sheet(isPresented: $isShowingWrapUpSheet) {
+            WrapUpTodaySheetView()
         }
     }
 
@@ -632,6 +636,23 @@ struct BentoWorkspaceView: View {
                     .contentTransition(.numericText())
 
                 Spacer()
+
+                if totalToday > 0 {
+                    Button {
+                        isShowingWrapUpSheet = true
+                    } label: {
+                        Label("Wrap Up", systemImage: "moon.stars")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Review today and roll over remaining tasks")
+                }
             }
 
             HStack(spacing: 10) {

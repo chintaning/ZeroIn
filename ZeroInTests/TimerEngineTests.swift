@@ -280,4 +280,40 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertEqual(engine.archiveStaleTasksIfNeeded(calendar: calendar), 0)
         XCTAssertFalse(staleTask.isArchived)
     }
+
+    func testMoveTaskToTomorrowSetsDueDateAndPausesRunningTask() throws {
+        let context = persistence.container.mainContext
+        let calendar = Calendar(identifier: .gregorian)
+        let task = TaskItem(title: "Finish Rollover", dueDate: now, isToday: true)
+        context.insert(task)
+        try context.save()
+
+        engine.play(task: task)
+        XCTAssertTrue(engine.isRunning(task))
+
+        engine.moveTaskToTomorrow(task, calendar: calendar)
+        XCTAssertFalse(engine.isRunning(task))
+        XCTAssertFalse(task.isToday)
+
+        let tomorrowStart = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)))
+        XCTAssertEqual(task.dueDate, tomorrowStart)
+    }
+
+    func testRollOverTodayTasksToBacklogClearsTodayWithoutTouchingCompleted() throws {
+        let context = persistence.container.mainContext
+        let calendar = Calendar(identifier: .gregorian)
+        let todayStart = calendar.startOfDay(for: now)
+
+        let activeToday = TaskItem(title: "Active Today", dueDate: todayStart, isToday: true)
+        let completedToday = TaskItem(title: "Done Today", isCompleted: true, isToday: true)
+        context.insert(activeToday)
+        context.insert(completedToday)
+        try context.save()
+
+        let moved = engine.rollOverTodayTasks(toTomorrow: false, calendar: calendar)
+        XCTAssertEqual(moved, 1)
+        XCTAssertFalse(activeToday.isToday)
+        XCTAssertNil(activeToday.dueDate)
+        XCTAssertTrue(completedToday.isToday)
+    }
 }

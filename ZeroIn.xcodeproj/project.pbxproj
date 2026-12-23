@@ -29,6 +29,7 @@
 		DEE5A1A858B214ACA60ECAF2 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38CD9D62F3C91307C9F2C2FE /* MainWindowView.swift */; };
 		4203ED85961D9EA959ADF577 /* BentoWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0C9357A32B0553C031E5D73 /* BentoWorkspaceView.swift */; };
 		27BA8B28F13FA9A9360DEB42 /* CalendarTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4607C4DACE3569B6DA84A2C /* CalendarTimelineView.swift */; };
+		50DBC863DF98EB8B49028484 /* WrapUpTodaySheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9B9F52BF2F122655545DC43 /* WrapUpTodaySheetView.swift */; };
 		4D43EBA28CE25F33B3A63ADC /* NewTaskSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1AA3A7F372A72746E1928B5 /* NewTaskSheetView.swift */; };
 		7907ABB5CF9145ADC095BAC8 /* ProjectSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D03983CD32A5AE2BB3D1287 /* ProjectSheetView.swift */; };
 		B299EF8E62B40B0BDAA0BA96 /* SessionEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F2A58E0A497D6CAADF73FFE /* SessionEditorSheet.swift */; };
@@ -80,6 +81,7 @@
 		38CD9D62F3C91307C9F2C2FE /* MainWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowView.swift; sourceTree = "<group>"; };
 		D0C9357A32B0553C031E5D73 /* BentoWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BentoWorkspaceView.swift; sourceTree = "<group>"; };
 		D4607C4DACE3569B6DA84A2C /* CalendarTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarTimelineView.swift; sourceTree = "<group>"; };
+		A9B9F52BF2F122655545DC43 /* WrapUpTodaySheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrapUpTodaySheetView.swift; sourceTree = "<group>"; };
 		D1AA3A7F372A72746E1928B5 /* NewTaskSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewTaskSheetView.swift; sourceTree = "<group>"; };
 		6D03983CD32A5AE2BB3D1287 /* ProjectSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectSheetView.swift; sourceTree = "<group>"; };
 		2F2A58E0A497D6CAADF73FFE /* SessionEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionEditorSheet.swift; sourceTree = "<group>"; };
@@ -209,6 +211,7 @@
 				38CD9D62F3C91307C9F2C2FE /* MainWindowView.swift */,
 				D0C9357A32B0553C031E5D73 /* BentoWorkspaceView.swift */,
 				D4607C4DACE3569B6DA84A2C /* CalendarTimelineView.swift */,
+				A9B9F52BF2F122655545DC43 /* WrapUpTodaySheetView.swift */,
 				D1AA3A7F372A72746E1928B5 /* NewTaskSheetView.swift */,
 				6D03983CD32A5AE2BB3D1287 /* ProjectSheetView.swift */,
 				2F2A58E0A497D6CAADF73FFE /* SessionEditorSheet.swift */,
@@ -352,6 +355,7 @@
 				DEE5A1A858B214ACA60ECAF2 /* MainWindowView.swift in Sources */,
 				4203ED85961D9EA959ADF577 /* BentoWorkspaceView.swift in Sources */,
 				27BA8B28F13FA9A9360DEB42 /* CalendarTimelineView.swift in Sources */,
+				50DBC863DF98EB8B49028484 /* WrapUpTodaySheetView.swift in Sources */,
 				4D43EBA28CE25F33B3A63ADC /* NewTaskSheetView.swift in Sources */,
 				7907ABB5CF9145ADC095BAC8 /* ProjectSheetView.swift in Sources */,
 				B299EF8E62B40B0BDAA0BA96 /* SessionEditorSheet.swift in Sources */,

@@ -201,6 +201,52 @@ final class TimerEngine {
         saveContext()
     }
 
+    func moveTaskToTomorrow(_ task: TaskItem, calendar: Calendar = .current) {
+        if isRunning(task) {
+            pause()
+        }
+        let todayStart = calendar.startOfDay(for: dateProvider())
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: todayStart) ?? todayStart.addingTimeInterval(86_400)
+        task.isToday = false
+        task.dueDate = tomorrow
+        saveContext()
+    }
+
+    func moveTaskToBacklog(_ task: TaskItem, calendar: Calendar = .current) {
+        if isRunning(task) {
+            pause()
+        }
+        let todayStart = calendar.startOfDay(for: dateProvider())
+        let endOfToday = calendar.date(byAdding: .day, value: 1, to: todayStart) ?? todayStart.addingTimeInterval(86_400)
+        task.isToday = false
+        if let due = task.dueDate, due < endOfToday {
+            task.dueDate = nil
+        }
+        saveContext()
+    }
+
+    @discardableResult
+    func rollOverTodayTasks(toTomorrow: Bool, calendar: Calendar = .current) -> Int {
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate { !$0.isCompleted && !$0.isArchived }
+        )
+        guard let tasks = try? modelContext.fetch(descriptor) else {
+            return 0
+        }
+
+        let todayTasks = tasks.filter { $0.isIncludedInToday }
+        guard !todayTasks.isEmpty else { return 0 }
+
+        for task in todayTasks {
+            if toTomorrow {
+                moveTaskToTomorrow(task, calendar: calendar)
+            } else {
+                moveTaskToBacklog(task, calendar: calendar)
+            }
+        }
+        return todayTasks.count
+    }
+
     func play(task: TaskItem) {
         if activeTask?.id == task.id, activeSession != nil {
             return
