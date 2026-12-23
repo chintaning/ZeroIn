@@ -110,8 +110,17 @@ struct CalendarTimelineView: View {
     @State private var pendingManualLogSlot: ManualLogSlot?
     @State private var resizingSessionID: UUID?
     @State private var resizingEndMinute: Int?
+    private enum SidebarTaskScope: String, CaseIterable, Identifiable {
+        case all = "All"
+        case today = "Today"
+        var id: String { rawValue }
+    }
+
     @State private var showTaskSidebar = true
     @State private var sidebarSearch = ""
+    @State private var sidebarScope: SidebarTaskScope = .all
+    @State private var hoveredSidebarTaskID: UUID?
+    @State private var hoveredWeekDay: Date?
     @State private var dropPreviewDay: Date?
     @State private var dropPreviewMinute: Int?
 
@@ -180,7 +189,7 @@ struct CalendarTimelineView: View {
                     HStack(spacing: 0) {
                         if showTaskSidebar {
                             calendarTaskSidebar
-                            Divider().opacity(0.45)
+                                .padding([.top, .bottom, .leading], 10)
                         }
                         dailyTimelineView
                     }
@@ -189,7 +198,7 @@ struct CalendarTimelineView: View {
                     HStack(spacing: 0) {
                         if showTaskSidebar {
                             calendarTaskSidebar
-                            Divider().opacity(0.45)
+                                .padding([.top, .bottom, .leading], 10)
                         }
                         weeklyTimelineView
                     }
@@ -443,61 +452,19 @@ struct CalendarTimelineView: View {
 
         return VStack(spacing: 0) {
             // Sticky 7-Day Header
-            HStack(spacing: 0) {
+            HStack(spacing: 4) {
                 Color.clear
                     .frame(width: timeAxisWidth, height: 1)
 
                 ForEach(days, id: \.self) { day in
-                    let isToday = calendar.isDateInToday(day)
-                    let dayTotal = dayTrackedDuration(for: day, now: now)
-                    let dayDue = dueTasks(on: day)
-
-                    VStack(spacing: 4) {
-                        HStack(spacing: 5) {
-                            Text(day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(isToday ? themeManager.accentColor : .secondary)
-
-                            Text(day.formatted(.dateTime.day()))
-                                .font(.caption.monospacedDigit().weight(.bold))
-                                .foregroundStyle(isToday ? themeManager.accentForeground(for: colorScheme) : .primary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Capsule().fill(isToday ? themeManager.accentFill(for: colorScheme) : Color.clear))
-                        }
-
-                        HStack(spacing: 5) {
-                            if dayTotal > 0 {
-                                Text(TimeFormatting.formatCompact(dayTotal))
-                                    .font(.caption2.monospacedDigit().weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                            }
-                            if !dayDue.isEmpty {
-                                Text("\(dayDue.count) due")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.orange)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1)
-                                    .background(Capsule().fill(Color.orange.opacity(0.14)))
-                            }
-                        }
-                        .frame(height: 15)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        withAnimation(.snappy(duration: 0.2)) {
-                            anchorDate = day
-                            mode = .day
-                        }
-                    }
+                    weekDayHeaderCell(day: day, now: now)
                 }
             }
             .padding(.horizontal, 14)
-            .background(ZeroInUI.bentoSurface(for: colorScheme))
+            .padding(.vertical, 6)
+            .background(ZeroInUI.canvasBackground(for: colorScheme).opacity(0.55))
 
-            Divider().opacity(0.45)
+            Divider().opacity(0.35)
 
             ScrollViewReader { proxy in
                 ScrollView {
@@ -958,7 +925,10 @@ struct CalendarTimelineView: View {
     }
 
     private var sidebarFilteredTasks: [TaskItem] {
-        let base = allTasks.filter { !$0.isArchived && !$0.isCompleted }
+        var base = allTasks.filter { !$0.isArchived && !$0.isCompleted }
+        if sidebarScope == .today {
+            base = base.filter { $0.isToday }
+        }
         let query = sidebarSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return base }
         return base.filter {
@@ -970,176 +940,321 @@ struct CalendarTimelineView: View {
     private var calendarTaskSidebar: some View {
         let items = sidebarFilteredTasks
         return VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Text("TASKS")
-                        .font(.caption2.weight(.bold))
-                        .tracking(0.9)
-                        .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Text("Tasks")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.primary)
 
-                    Text("\(items.count)")
-                        .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1.5)
-                        .background(Capsule().fill(Color.primary.opacity(0.08)))
+                Text("\(items.count)")
+                    .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
+                    .background(Capsule().fill(Color.primary.opacity(0.07)))
 
-                    Spacer()
+                Spacer(minLength: 4)
+
+                HStack(spacing: 2) {
+                    ForEach(SidebarTaskScope.allCases) { scope in
+                        let isSelected = sidebarScope == scope
+                        Button {
+                            withAnimation(.snappy(duration: 0.16)) {
+                                sidebarScope = scope
+                            }
+                        } label: {
+                            Text(scope.rawValue)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(isSelected ? themeManager.accentForeground(for: colorScheme) : .secondary)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(
+                                    Capsule()
+                                        .fill(isSelected ? themeManager.accentFill(for: colorScheme) : Color.clear)
+                                )
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-
-                Label("Drag onto timeline · 30m", systemImage: "hand.draw")
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(.tertiary)
+                .padding(2)
+                .background(Capsule().fill(Color.primary.opacity(0.05)))
+                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
             }
             .padding(.horizontal, 12)
             .padding(.top, 12)
 
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
-                    .font(.caption2)
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
-                TextField("Filter tasks...", text: $sidebarSearch)
+                TextField("Search tasks...", text: $sidebarSearch)
                     .textFieldStyle(.plain)
-                    .font(.caption)
+                    .font(.system(size: 11.5))
                 if !sidebarSearch.isEmpty {
                     Button {
                         sidebarSearch = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.caption2)
+                            .font(.system(size: 11))
                             .foregroundStyle(.tertiary)
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 9)
-            .padding(.vertical, 6.5)
-            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.primary.opacity(0.045))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+            )
             .padding(.horizontal, 12)
 
-            ScrollView {
-                LazyVStack(spacing: 6) {
-                    ForEach(items) { task in
-                        let isRunning = timerEngine.isRunning(task)
-                        HStack(spacing: 8) {
-                            Image(systemName: task.project?.iconName ?? "circle")
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .foregroundStyle(isRunning ? .primary : .secondary)
-                                .frame(width: 16)
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(task.title)
-                                    .font(.caption.weight(isRunning ? .semibold : .medium))
-                                    .lineLimit(1)
-
-                                HStack(spacing: 5) {
-                                    if let project = task.project {
-                                        Text(project.name)
-                                            .font(.system(size: 10))
-                                            .foregroundStyle(.tertiary)
-                                            .lineLimit(1)
-                                    }
-                                    if let symbol = task.priority.symbolName {
-                                        Image(systemName: symbol)
-                                            .font(.system(size: 7.5, weight: .bold))
-                                            .foregroundStyle(task.priority.tintColor)
-                                    }
-                                    if task.isToday {
-                                        Image(systemName: "star.fill")
-                                            .font(.system(size: 7.5))
-                                            .foregroundStyle(.primary)
-                                    }
-                                }
-                            }
-
-                            Spacer(minLength: 4)
-
-                            if isRunning {
-                                Circle()
-                                    .fill(Color.primary)
-                                    .frame(width: 5.5, height: 5.5)
-                            } else {
-                                Image(systemName: "line.3.horizontal")
-                                    .font(.system(size: 9, weight: .semibold))
-                                    .foregroundStyle(.quaternary)
-                            }
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(isRunning ? Color.primary.opacity(0.08) : ZeroInUI.cardSurface(for: colorScheme))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(selectedTask?.id == task.id ? Color.primary.opacity(0.70) : (isRunning ? Color.primary.opacity(0.35) : ZeroInUI.hairlineBorder), lineWidth: 1)
-                        )
-                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .onTapGesture {
-                            selectedTask = task
-                        }
-                        .contextMenu {
-                            Button {
-                                timerEngine.toggle(task: task)
-                            } label: {
-                                Label(isRunning ? "Pause Timer" : "Start Timer", systemImage: isRunning ? "pause.fill" : "play.fill")
-                            }
-
-                            Button {
-                                timerEngine.toggleCompletion(for: task)
-                            } label: {
-                                Label(task.isCompleted ? "Reopen Task" : "Mark Complete", systemImage: task.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle")
-                            }
-
-                            Button {
-                                task.isToday.toggle()
-                                timerEngine.saveContext()
-                            } label: {
-                                Label(task.isToday ? "Remove from Today" : "Add to Today", systemImage: task.isToday ? "star.slash" : "star.fill")
-                            }
-
-                            Button {
-                                timerEngine.addManualSession(
-                                    to: task,
-                                    startTime: Date().addingTimeInterval(-1800),
-                                    endTime: Date()
-                                )
-                            } label: {
-                                Label("Log 30m Now", systemImage: "clock.badge.checkmark")
-                            }
-
-                            Divider()
-
-                            Button {
-                                selectedTask = timerEngine.duplicateTask(task)
-                            } label: {
-                                Label("Duplicate", systemImage: "plus.square.on.square")
-                            }
-
-                            Button {
-                                timerEngine.archiveTask(task)
-                            } label: {
-                                Label("Move to Archive", systemImage: "archivebox")
-                            }
-
-                            Divider()
-
-                            Button(role: .destructive) {
-                                timerEngine.deleteTask(task)
-                            } label: {
-                                Label("Delete", systemImage: "trash")
-                            }
-                        }
-                        .draggable(task.id.uuidString)
-                    }
+            if items.isEmpty {
+                VStack(spacing: 6) {
+                    Spacer()
+                    Image(systemName: "tray")
+                        .font(.title3)
+                        .foregroundStyle(.tertiary)
+                    Text(sidebarScope == .today ? "No Today tasks" : "No matching tasks")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
                 }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 14)
+                .frame(maxWidth: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 5) {
+                        ForEach(items) { task in
+                            sidebarTaskRow(task)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
+                }
+
+                HStack(spacing: 4) {
+                    Image(systemName: "hand.draw")
+                        .font(.system(size: 9.5))
+                    Text("Drag onto timeline to log 30m")
+                        .font(.system(size: 10, weight: .medium))
+                }
+                .foregroundStyle(.tertiary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .overlay(alignment: .top) {
+                    Divider().opacity(0.3)
+                }
             }
         }
-        .frame(width: 224)
-        .background(ZeroInUI.sidebarSurface(for: colorScheme))
+        .frame(width: 236)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(ZeroInUI.bentoSurface(for: colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+        )
+    }
+
+    private func weekDayHeaderCell(day: Date, now: Date) -> some View {
+        let isToday = calendar.isDateInToday(day)
+        let isHovered = hoveredWeekDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
+        let dayTotal = dayTrackedDuration(for: day, now: now)
+        let dayDue = dueTasks(on: day)
+        let pillFill: Color = isToday ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(isHovered ? 0.08 : 0)
+        let cardFill: Color = isToday ? Color.primary.opacity(0.065) : (isHovered ? Color.primary.opacity(0.035) : Color.clear)
+
+        return VStack(spacing: 5) {
+            HStack(spacing: 5) {
+                Text(day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.6)
+                    .foregroundStyle(isToday ? .primary : .secondary)
+
+                Text(day.formatted(.dateTime.day()))
+                    .font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(isToday ? themeManager.accentForeground(for: colorScheme) : .primary)
+                    .padding(.horizontal, 6.5)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(pillFill))
+            }
+
+            HStack(spacing: 4) {
+                if dayTotal > 0 {
+                    Text(TimeFormatting.formatCompact(dayTotal))
+                        .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(isToday ? .primary : .secondary)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.primary.opacity(0.06)))
+                }
+                if !dayDue.isEmpty {
+                    Text("\(dayDue.count) due")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.orange.opacity(0.14)))
+                }
+            }
+            .frame(height: 16)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(cardFill))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(isToday ? ZeroInUI.hairlineBorder : Color.clear, lineWidth: 1)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .onHover { hovering in
+            hoveredWeekDay = hovering ? day : (hoveredWeekDay == day ? nil : hoveredWeekDay)
+        }
+        .onTapGesture {
+            withAnimation(.snappy(duration: 0.2)) {
+                anchorDate = day
+                mode = .day
+            }
+        }
+    }
+
+    private func sidebarTaskRow(_ task: TaskItem) -> some View {
+        let isRunning = timerEngine.isRunning(task)
+        let isSelected = selectedTask?.id == task.id
+        let isHovered = hoveredSidebarTaskID == task.id
+        let tracked = task.totalDuration(at: timerEngine.currentTime)
+        let rowFill: Color = isRunning
+            ? Color.primary.opacity(0.09)
+            : (isSelected ? Color.primary.opacity(0.065) : Color.primary.opacity(isHovered ? 0.045 : 0.02))
+        let rowBorder: Color = isSelected
+            ? Color.primary.opacity(0.65)
+            : (isRunning ? Color.primary.opacity(0.30) : (isHovered ? Color.primary.opacity(0.16) : ZeroInUI.hairlineBorder))
+
+        return HStack(spacing: 8) {
+            Button {
+                timerEngine.toggle(task: task)
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(isRunning ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(isHovered ? 0.12 : 0.06))
+                        .frame(width: 22, height: 22)
+
+                    Image(systemName: isRunning ? "pause.fill" : "play.fill")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundStyle(isRunning ? themeManager.accentForeground(for: colorScheme) : (isHovered ? .primary : .secondary))
+                        .offset(x: isRunning ? 0 : 0.5)
+                }
+            }
+            .buttonStyle(.plain)
+            .help(isRunning ? "Pause timer" : "Start timer")
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(task.title)
+                    .font(.system(size: 11.5, weight: isRunning ? .semibold : .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                HStack(spacing: 5) {
+                    if let project = task.project {
+                        Text(project.name)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    if let symbol = task.priority.symbolName {
+                        Image(systemName: symbol)
+                            .font(.system(size: 7.5, weight: .bold))
+                            .foregroundStyle(task.priority.tintColor)
+                    }
+                    if task.isToday {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 7.5))
+                            .foregroundStyle(.primary.opacity(0.8))
+                    }
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            if isHovered {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            } else if tracked > 0 {
+                Text(TimeFormatting.formatCompact(tracked))
+                    .font(.system(size: 10, weight: .medium, design: .rounded).monospacedDigit())
+                    .foregroundStyle(isRunning ? .primary : .tertiary)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(rowFill))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(rowBorder, lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .onHover { hovering in
+            hoveredSidebarTaskID = hovering ? task.id : (hoveredSidebarTaskID == task.id ? nil : hoveredSidebarTaskID)
+        }
+        .onTapGesture {
+            selectedTask = task
+        }
+        .contextMenu {
+            Button {
+                timerEngine.toggle(task: task)
+            } label: {
+                Label(isRunning ? "Pause Timer" : "Start Timer", systemImage: isRunning ? "pause.fill" : "play.fill")
+            }
+
+            Button {
+                timerEngine.toggleCompletion(for: task)
+            } label: {
+                Label(task.isCompleted ? "Reopen Task" : "Mark Complete", systemImage: task.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle")
+            }
+
+            Button {
+                task.isToday.toggle()
+                timerEngine.saveContext()
+            } label: {
+                Label(task.isToday ? "Remove from Today" : "Add to Today", systemImage: task.isToday ? "star.slash" : "star.fill")
+            }
+
+            Button {
+                timerEngine.addManualSession(
+                    to: task,
+                    startTime: Date().addingTimeInterval(-1800),
+                    endTime: Date()
+                )
+            } label: {
+                Label("Log 30m Now", systemImage: "clock.badge.checkmark")
+            }
+
+            Divider()
+
+            Button {
+                selectedTask = timerEngine.duplicateTask(task)
+            } label: {
+                Label("Duplicate", systemImage: "plus.square.on.square")
+            }
+
+            Button {
+                timerEngine.archiveTask(task)
+            } label: {
+                Label("Move to Archive", systemImage: "archivebox")
+            }
+
+            Divider()
+
+            Button(role: .destructive) {
+                timerEngine.deleteTask(task)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+        }
+        .draggable(task.id.uuidString)
     }
 
     private func handleTaskDrop(taskID: UUID, on day: Date, startMinute: Int) {
