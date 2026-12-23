@@ -91,6 +91,9 @@ final class TaskItem {
     @Relationship(deleteRule: .cascade, inverse: \TimeSession.task)
     var sessions: [TimeSession] = []
 
+    @Relationship(deleteRule: .cascade, inverse: \SubtaskItem.task)
+    var subtasks: [SubtaskItem] = []
+
     init(
         id: UUID = UUID(),
         title: String,
@@ -164,6 +167,22 @@ final class TaskItem {
 
     var sortedSessions: [TimeSession] {
         sessions.sorted { $0.startTime > $1.startTime }
+    }
+
+    var sortedSubtasks: [SubtaskItem] {
+        subtasks.sorted {
+            if $0.sortOrder != $1.sortOrder { return $0.sortOrder < $1.sortOrder }
+            return $0.createdAt < $1.createdAt
+        }
+    }
+
+    var completedSubtasksCount: Int {
+        subtasks.filter(\.isCompleted).count
+    }
+
+    var subtaskProgressLabel: String? {
+        guard !subtasks.isEmpty else { return nil }
+        return "\(completedSubtasksCount)/\(subtasks.count)"
     }
 
     func totalDuration(at referenceDate: Date = .now) -> TimeInterval {

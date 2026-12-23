@@ -262,7 +262,9 @@ struct MenuBarPopoverView: View {
                         }
                         .onAppear { pulseAnimation = true }
 
-                        Text(activeTask.project?.name.uppercased() ?? "FOCUSING")
+                        Text(timerEngine.activeCount > 1
+                             ? "\(timerEngine.activeCount) ACTIVE TIMERS"
+                             : (activeTask.project?.name.uppercased() ?? "FOCUSING"))
                             .font(.caption2.weight(.bold))
                             .tracking(0.8)
                             .foregroundStyle(accentFg.opacity(0.75))
@@ -607,7 +609,7 @@ private struct MenuBarTaskRow: View {
                     .font(.callout.weight(isRunning ? .semibold : .regular))
                     .lineLimit(1)
 
-                if task.project != nil || task.status == .inProgress || task.isToday || task.dueDate != nil {
+                if task.project != nil || task.status == .inProgress || task.isToday || task.dueDate != nil || !task.subtasks.isEmpty {
                     HStack(spacing: 6) {
                         if let project = task.project {
                             HStack(spacing: 4) {
@@ -641,6 +643,16 @@ private struct MenuBarTaskRow: View {
                             Image(systemName: "star.fill")
                                 .font(.system(size: 8))
                                 .foregroundStyle(.primary)
+                        }
+
+                        if let subProgress = task.subtaskProgressLabel {
+                            HStack(spacing: 2) {
+                                Image(systemName: "checklist")
+                                    .font(.system(size: 8))
+                                Text(subProgress)
+                                    .font(.caption2.monospacedDigit())
+                            }
+                            .foregroundStyle(.secondary)
                         }
                     }
                 }

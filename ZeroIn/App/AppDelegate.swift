@@ -7,6 +7,7 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     weak var timerEngine: TimerEngine?
     private(set) var menuBarController: MenuBarController?
+    private(set) var spotlightController: QuickAddSpotlightController?
 
     private var sleepObserver: NSObjectProtocol?
     private var windowCloseObserver: NSObjectProtocol?
@@ -82,6 +83,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 openMainWindow: openMainWindow,
                 openSettings: openSettings
             )
+        }
+
+        if spotlightController == nil {
+            let spotlight = QuickAddSpotlightController(
+                timerEngine: timerEngine,
+                themeManager: themeManager,
+                modelContainer: modelContainer
+            )
+            spotlightController = spotlight
+            HotKeyService.shared.onToggleSpotlightQuickAdd = { [weak spotlight] in
+                spotlight?.toggle()
+            }
+            HotKeyService.shared.registerIfEnabled()
         }
     }
 

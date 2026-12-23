@@ -45,4 +45,12 @@ final class CalendarTimelineTests: XCTestCase {
         XCTAssertTrue(blocks[0].isRunning)
         XCTAssertEqual(blocks[0].durationMinutes, 22, accuracy: 0.01)
     }
+
+    func testSnappedMinuteOfDayRoundsTo15MinuteIncrements() {
+        let hourHeight: CGFloat = 60
+        XCTAssertEqual(TimelineLayoutHelper.snappedMinuteOfDay(forY: 0, hourHeight: hourHeight), 0)
+        XCTAssertEqual(TimelineLayoutHelper.snappedMinuteOfDay(forY: 14, hourHeight: hourHeight), 15)
+        XCTAssertEqual(TimelineLayoutHelper.snappedMinuteOfDay(forY: 88, hourHeight: hourHeight), 90)
+        XCTAssertEqual(TimelineLayoutHelper.snappedMinuteOfDay(forY: 1500, hourHeight: hourHeight), 24 * 60)
+    }
 }

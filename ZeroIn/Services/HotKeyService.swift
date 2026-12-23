@@ -11,14 +11,17 @@ final class HotKeyService {
 
     var onToggleMenuBarTray: (() -> Void)?
     var onToggleActiveTimer: (() -> Void)?
+    var onToggleSpotlightQuickAdd: (() -> Void)?
 
     private var eventHandlerRef: EventHandlerRef?
     private var toggleTrayHotKeyRef: EventHotKeyRef?
     private var toggleTimerHotKeyRef: EventHotKeyRef?
+    private var spotlightHotKeyRef: EventHotKeyRef?
 
     private static let signature: OSType = 0x5A52494E // 'ZRIN'
     private static let trayHotKeyID: UInt32 = 1
     private static let timerHotKeyID: UInt32 = 2
+    private static let spotlightHotKeyID: UInt32 = 3
 
     private init() {
         if UserDefaults.standard.object(forKey: SettingsKey.enabled) == nil {
@@ -107,6 +110,17 @@ final class HotKeyService {
             0,
             &toggleTimerHotKeyRef
         )
+
+        // ⌘⇧K (kVK_ANSI_K = 40)
+        let spotlightID = EventHotKeyID(signature: Self.signature, id: Self.spotlightHotKeyID)
+        RegisterEventHotKey(
+            UInt32(kVK_ANSI_K),
+            timerModifiers,
+            spotlightID,
+            GetApplicationEventTarget(),
+            0,
+            &spotlightHotKeyRef
+        )
     }
 
     func unregister() {
@@ -117,6 +131,10 @@ final class HotKeyService {
         if let toggleTimerHotKeyRef {
             UnregisterEventHotKey(toggleTimerHotKeyRef)
             self.toggleTimerHotKeyRef = nil
+        }
+        if let spotlightHotKeyRef {
+            UnregisterEventHotKey(spotlightHotKeyRef)
+            self.spotlightHotKeyRef = nil
         }
         if let eventHandlerRef {
             RemoveEventHandler(eventHandlerRef)
@@ -130,6 +148,8 @@ final class HotKeyService {
             onToggleMenuBarTray?()
         case Self.timerHotKeyID:
             onToggleActiveTimer?()
+        case Self.spotlightHotKeyID:
+            onToggleSpotlightQuickAdd?()
         default:
             break
         }

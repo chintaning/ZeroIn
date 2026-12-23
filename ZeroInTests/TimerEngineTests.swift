@@ -78,7 +78,7 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertEqual(task.totalDuration(at: now), 900, accuracy: 0.01)
     }
 
-    func testSwitchingTasksAutoPausesPreviousTask() {
+    func testPlayingMultipleTasksRunsConcurrentlyAndPausesIndividually() {
         let taskA = engine.createTask(rawInput: "Task A")!
         let taskB = engine.createTask(rawInput: "Task B")!
 
@@ -86,11 +86,23 @@ final class TimerEngineTests: XCTestCase {
         now = now.addingTimeInterval(180)
         engine.play(task: taskB)
 
+        XCTAssertTrue(engine.isRunning(taskA))
+        XCTAssertTrue(engine.isRunning(taskB))
+        XCTAssertEqual(engine.activeCount, 2)
+        XCTAssertNotNil(taskA.activeSession)
+        XCTAssertNotNil(taskB.activeSession)
+
+        now = now.addingTimeInterval(60)
+        engine.pause(task: taskA)
         XCTAssertFalse(engine.isRunning(taskA))
         XCTAssertTrue(engine.isRunning(taskB))
-        XCTAssertEqual(taskA.totalDuration(at: now), 180, accuracy: 0.01)
-        XCTAssertNil(taskA.activeSession)
-        XCTAssertNotNil(taskB.activeSession)
+        XCTAssertEqual(engine.activeCount, 1)
+        XCTAssertEqual(taskA.totalDuration(at: now), 240, accuracy: 0.01)
+        XCTAssertEqual(taskB.totalDuration(at: now), 60, accuracy: 0.01)
+
+        engine.pause()
+        XCTAssertFalse(engine.isRunning(taskB))
+        XCTAssertEqual(engine.activeCount, 0)
     }
 
     func testCompletingActiveTaskAutoPausesTimer() {
@@ -315,5 +327,23 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertFalse(activeToday.isToday)
         XCTAssertNil(activeToday.dueDate)
         XCTAssertTrue(completedToday.isToday)
+    }
+
+    func testSubtasksAddToggleDeleteAndDuplicate() throws {
+        let task = try XCTUnwrap(engine.createTask(rawInput: "Release Checklist"))
+        let step1 = try XCTUnwrap(engine.addSubtask(title: "Build Release", to: task))
+        let step2 = try XCTUnwrap(engine.addSubtask(title: "Upload Zip", to: task))
+
+        XCTAssertEqual(task.subtaskProgressLabel, "0/2")
+        engine.toggleSubtask(step1)
+        XCTAssertEqual(task.subtaskProgressLabel, "1/2")
+
+        let copy = engine.duplicateTask(task)
+        XCTAssertEqual(copy.subtasks.count, 2)
+        XCTAssertEqual(copy.subtaskProgressLabel, "0/2")
+
+        engine.deleteSubtask(step2)
+        XCTAssertEqual(task.subtasks.count, 1)
+        XCTAssertEqual(task.subtaskProgressLabel, "1/1")
     }
 }

@@ -128,8 +128,11 @@ final class MenuBarController: NSObject {
                 ? timerEngine.pomodoroRemaining
                 : timerEngine.activeTaskCumulativeElapsed
             let timeText = TimeFormatting.formatClock(elapsed)
+            let titleLabel = timerEngine.activeCount > 1
+                ? "\(activeTask.title) +\(timerEngine.activeCount - 1)"
+                : activeTask.title
             let pillImage = renderMenuBarPillImage(
-                title: activeTask.title,
+                title: titleLabel,
                 timeText: timeText
             )
             button.attributedTitle = NSAttributedString(string: "")

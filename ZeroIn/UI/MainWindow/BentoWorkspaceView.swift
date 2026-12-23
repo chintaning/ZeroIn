@@ -276,6 +276,121 @@ struct BentoWorkspaceView: View {
         .sheet(isPresented: $isShowingWrapUpSheet) {
             WrapUpTodaySheetView()
         }
+        .background {
+            keyboardShortcutsLayer
+        }
+        .onMoveCommand { direction in
+            guard !isEditingText() else { return }
+            switch direction {
+            case .down:
+                moveTaskSelection(by: 1)
+            case .up:
+                moveTaskSelection(by: -1)
+            default:
+                break
+            }
+        }
+        .onExitCommand {
+            if isSearchFocused {
+                isSearchFocused = false
+                NSApp.keyWindow?.makeFirstResponder(nil)
+            } else if selectedTask != nil {
+                selectedTask = nil
+            } else if expandedProjectID != nil || showingUnassignedExpanded {
+                withAnimation(.snappy(duration: 0.22)) {
+                    expandedProjectID = nil
+                    showingUnassignedExpanded = false
+                }
+            }
+        }
+    }
+
+    private var visibleNavigableTasks: [TaskItem] {
+        if let project = expandedProject {
+            return tasks(for: project)
+        }
+        if showingUnassignedExpanded {
+            return tasks(for: nil)
+        }
+        var collected: [TaskItem] = []
+        for project in activeProjects {
+            collected.append(contentsOf: tasks(for: project).prefix(4))
+        }
+        collected.append(contentsOf: tasks(for: nil).prefix(4))
+        return collected
+    }
+
+    private func isEditingText() -> Bool {
+        if isSearchFocused { return true }
+        return NSApp.keyWindow?.firstResponder is NSTextView
+    }
+
+    private func moveTaskSelection(by delta: Int) {
+        let list = visibleNavigableTasks
+        guard !list.isEmpty else { return }
+        guard let current = selectedTask,
+              let idx = list.firstIndex(where: { $0.id == current.id }) else {
+            selectedTask = delta >= 0 ? list.first : list.last
+            return
+        }
+        let nextIndex = max(0, min(list.count - 1, idx + delta))
+        selectedTask = list[nextIndex]
+    }
+
+    private func selectTab(_ tab: BentoWorkspaceTab) {
+        withAnimation(.snappy(duration: 0.22)) {
+            activeTab = tab
+            expandedProjectID = nil
+            showingUnassignedExpanded = false
+        }
+    }
+
+    @ViewBuilder
+    private var keyboardShortcutsLayer: some View {
+        Group {
+            Button("") { selectTab(.focusToday) }
+                .keyboardShortcut("1", modifiers: .command)
+            Button("") { selectTab(.allProjects) }
+                .keyboardShortcut("2", modifiers: .command)
+            Button("") { selectTab(.calendar) }
+                .keyboardShortcut("3", modifiers: .command)
+            Button("") { selectTab(.history) }
+                .keyboardShortcut("4", modifiers: .command)
+            Button("") {
+                if activeTab == .history || activeTab == .calendar {
+                    selectTab(.focusToday)
+                }
+                isSearchFocused = true
+            }
+            .keyboardShortcut("f", modifiers: .command)
+
+            Button("") {
+                guard !isEditingText(), let task = selectedTask else { return }
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.toggle(task: task)
+                }
+            }
+            .keyboardShortcut(.space, modifiers: [])
+
+            Button("") {
+                guard !isEditingText(), let task = selectedTask else { return }
+                withAnimation(.snappy(duration: 0.2)) {
+                    selectedTask = timerEngine.duplicateTask(task)
+                }
+            }
+            .keyboardShortcut("d", modifiers: .command)
+
+            Button("") {
+                guard !isEditingText(), let task = selectedTask else { return }
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.toggleCompletion(for: task)
+                }
+            }
+            .keyboardShortcut(.return, modifiers: .command)
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0.001)
+        .allowsHitTesting(false)
     }
 
     // MARK: - Top Bar
@@ -968,7 +1083,9 @@ struct BentoWorkspaceView: View {
             .onAppear { pulseAnimation = true }
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(activeTask.project?.name.uppercased() ?? "FOCUSING")
+                Text(timerEngine.activeCount > 1
+                     ? "\(timerEngine.activeCount) ACTIVE TIMERS"
+                     : (activeTask.project?.name.uppercased() ?? "FOCUSING"))
                     .font(.caption2.weight(.bold))
                     .tracking(0.8)
                     .foregroundStyle(accentFg.opacity(0.70))
@@ -1246,7 +1363,7 @@ private struct BentoTaskChip: View {
                     .font(.callout.weight(isRunning ? .semibold : .medium))
                     .lineLimit(1)
 
-                if task.isToday || task.dueDate != nil || task.priority != .none {
+                if task.isToday || task.dueDate != nil || task.priority != .none || !task.subtasks.isEmpty {
                     HStack(spacing: 6) {
                         if let symbol = task.priority.symbolName {
                             Image(systemName: symbol)
@@ -1262,6 +1379,15 @@ private struct BentoTaskChip: View {
                             Text(dueDate.formatted(.dateTime.month(.abbreviated).day()))
                                 .font(.caption2)
                                 .foregroundStyle(dueDate < Calendar.current.startOfDay(for: .now) ? .red : .secondary)
+                        }
+                        if let subProgress = task.subtaskProgressLabel {
+                            HStack(spacing: 2) {
+                                Image(systemName: "checklist")
+                                    .font(.system(size: 8))
+                                Text(subProgress)
+                                    .font(.caption2.monospacedDigit())
+                            }
+                            .foregroundStyle(.secondary)
                         }
                     }
                 }

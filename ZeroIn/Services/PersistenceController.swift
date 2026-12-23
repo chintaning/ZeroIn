@@ -15,7 +15,8 @@ final class PersistenceController {
         let schema = Schema([
             Project.self,
             TaskItem.self,
-            TimeSession.self
+            TimeSession.self,
+            SubtaskItem.self
         ])
 
         let configuration = ModelConfiguration(

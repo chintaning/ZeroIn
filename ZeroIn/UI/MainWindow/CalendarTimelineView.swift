@@ -71,6 +71,20 @@ enum TimelineLayoutHelper {
             ?? calendar.startOfDay(for: anchorDate)
         return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
     }
+
+    static func snappedMinuteOfDay(forY y: CGFloat, hourHeight: CGFloat, step: Int = 15) -> Int {
+        let rawMinutes = Double(y / hourHeight) * 60.0
+        let clamped = max(0, min(24 * 60, rawMinutes))
+        let snapped = Int((clamped / Double(step)).rounded()) * step
+        return max(0, min(24 * 60, snapped))
+    }
+}
+
+private struct ManualLogSlot: Identifiable {
+    let id = UUID()
+    let day: Date
+    let startTime: Date
+    let endTime: Date
 }
 
 struct CalendarTimelineView: View {
@@ -89,6 +103,12 @@ struct CalendarTimelineView: View {
     @State private var mode: CalendarDisplayMode = .week
     @State private var anchorDate: Date = Calendar.current.startOfDay(for: .now)
     @State private var hasScrolledToInitialHour = false
+    @State private var dragDay: Date?
+    @State private var dragStartMinute: Int?
+    @State private var dragEndMinute: Int?
+    @State private var pendingManualLogSlot: ManualLogSlot?
+    @State private var resizingSessionID: UUID?
+    @State private var resizingEndMinute: Int?
 
     private let hourHeight: CGFloat = 54
     private let timeAxisWidth: CGFloat = 52
@@ -165,6 +185,12 @@ struct CalendarTimelineView: View {
             .animation(.snappy(duration: 0.2), value: mode)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(item: $pendingManualLogSlot) { slot in
+            ManualTimelineLogSheet(
+                slot: slot,
+                tasks: allTasks.filter { !$0.isArchived && !$0.isCompleted }
+            )
+        }
     }
 
     // MARK: - Header Controls
@@ -297,8 +323,14 @@ struct CalendarTimelineView: View {
                             currentTimeIndicatorLine
                         }
 
+                        if let dragDay, calendar.isDate(dragDay, inSameDayAs: anchorDate),
+                           let sMin = dragStartMinute, let eMin = dragEndMinute {
+                            dragPreviewBlock(startMinute: min(sMin, eMin), endMinute: max(sMin, eMin), isCompact: false)
+                                .padding(.horizontal, 10)
+                        }
+
                         ForEach(blocks) { block in
-                            timelineBlockCard(block, isCompact: false)
+                            timelineBlockCard(block, isCompact: false, day: anchorDate)
                                 .padding(.horizontal, 10)
                         }
 
@@ -310,7 +342,7 @@ struct CalendarTimelineView: View {
                                 Text("No focus sessions logged on this day")
                                     .font(.callout.weight(.medium))
                                     .foregroundStyle(.secondary)
-                                Text("Press Play on any task to see it grow live on the timeline.")
+                                Text("Press Play on any task, or drag on the timeline to log time.")
                                     .font(.caption)
                                     .foregroundStyle(.tertiary)
                             }
@@ -319,7 +351,9 @@ struct CalendarTimelineView: View {
                         }
                     }
                     .frame(height: hourHeight * 24)
-.frame(maxWidth: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .contentShape(Rectangle())
+                    .gesture(dragToLogGesture(for: anchorDate))
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
@@ -422,13 +456,21 @@ struct CalendarTimelineView: View {
                                         currentTimeIndicatorLine
                                     }
 
+                                    if let dragDay, calendar.isDate(dragDay, inSameDayAs: day),
+                                       let sMin = dragStartMinute, let eMin = dragEndMinute {
+                                        dragPreviewBlock(startMinute: min(sMin, eMin), endMinute: max(sMin, eMin), isCompact: true)
+                                            .padding(.horizontal, 3)
+                                    }
+
                                     ForEach(blocks) { block in
-                                        timelineBlockCard(block, isCompact: true)
+                                        timelineBlockCard(block, isCompact: true, day: day)
                                             .padding(.horizontal, 3)
                                     }
                                 }
                                 .frame(height: hourHeight * 24)
-.frame(maxWidth: .infinity, alignment: .topLeading)
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                                .contentShape(Rectangle())
+                                .gesture(dragToLogGesture(for: day))
                                 .overlay(alignment: .leading) {
                                     Rectangle()
                                         .fill(ZeroInUI.hairlineBorder)
@@ -593,12 +635,15 @@ struct CalendarTimelineView: View {
         .offset(x: -3.5, y: offsetY - 3.5)
     }
 
-    private func timelineBlockCard(_ block: TimelineSessionBlock, isCompact: Bool) -> some View {
+    private func timelineBlockCard(_ block: TimelineSessionBlock, isCompact: Bool, day: Date) -> some View {
         let color = themeManager.accentColor
+        let isResizing = resizingSessionID == block.session.id
+        let effectiveEndMinute = isResizing ? Double(resizingEndMinute ?? Int(block.startMinuteOfDay + block.durationMinutes)) : (block.startMinuteOfDay + block.durationMinutes)
+        let effectiveDurationMinutes = max(15, effectiveEndMinute - block.startMinuteOfDay)
         let topOffset = CGFloat(block.startMinuteOfDay / 60.0) * hourHeight
-        let rawHeight = CGFloat(block.durationMinutes / 60.0) * hourHeight
+        let rawHeight = CGFloat(effectiveDurationMinutes / 60.0) * hourHeight
         let blockHeight = max(isCompact ? 20 : 24, rawHeight)
-        let elapsedSeconds = block.clippedEnd.timeIntervalSince(block.clippedStart)
+        let elapsedSeconds = isResizing ? (effectiveDurationMinutes * 60) : block.clippedEnd.timeIntervalSince(block.clippedStart)
 
         return Button {
             withAnimation(.snappy(duration: 0.2)) {
@@ -642,18 +687,102 @@ struct CalendarTimelineView: View {
             .padding(.horizontal, isCompact ? 5 : 8)
             .padding(.vertical, 3)
             .frame(height: blockHeight)
-.frame(maxWidth: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(color.opacity(block.isRunning ? 0.26 : 0.16))
+                    .fill(color.opacity(block.isRunning || isResizing ? 0.26 : 0.16))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(color.opacity(block.isRunning ? 0.85 : 0.45), lineWidth: 1)
+                    .strokeBorder(color.opacity(block.isRunning || isResizing ? 0.85 : 0.45), lineWidth: 1)
             )
+            .overlay(alignment: .bottom) {
+                if !block.isRunning {
+                    Capsule()
+                        .fill(Color.primary.opacity(isResizing ? 0.75 : 0.28))
+                        .frame(width: isCompact ? 18 : 28, height: 3)
+                        .padding(.bottom, 2)
+                        .frame(maxWidth: .infinity, minHeight: 10, alignment: .bottom)
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 3)
+                                .onChanged { value in
+                                    resizingSessionID = block.session.id
+                                    let deltaMinutes = Double(value.translation.height / hourHeight) * 60.0
+                                    let rawEnd = block.startMinuteOfDay + block.durationMinutes + deltaMinutes
+                                    let snapped = Int((rawEnd / 15.0).rounded()) * 15
+                                    resizingEndMinute = max(Int(block.startMinuteOfDay) + 15, min(24 * 60, snapped))
+                                }
+                                .onEnded { _ in
+                                    if let endMinute = resizingEndMinute {
+                                        let dayStart = calendar.startOfDay(for: day)
+                                        let newEnd = calendar.date(byAdding: .minute, value: endMinute, to: dayStart) ?? block.clippedEnd
+                                        let safeEnd = max(block.session.startTime.addingTimeInterval(60), newEnd)
+                                        timerEngine.updateSession(block.session, startTime: block.session.startTime, endTime: safeEnd)
+                                    }
+                                    resizingSessionID = nil
+                                    resizingEndMinute = nil
+                                }
+                        )
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
+        .offset(y: topOffset)
+    }
+
+    private func dragToLogGesture(for day: Date) -> some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                let startMin = TimelineLayoutHelper.snappedMinuteOfDay(forY: value.startLocation.y, hourHeight: hourHeight)
+                let endMin = TimelineLayoutHelper.snappedMinuteOfDay(forY: value.location.y, hourHeight: hourHeight)
+                dragDay = day
+                dragStartMinute = startMin
+                dragEndMinute = endMin
+            }
+            .onEnded { value in
+                let sMin = TimelineLayoutHelper.snappedMinuteOfDay(forY: value.startLocation.y, hourHeight: hourHeight)
+                let eMin = TimelineLayoutHelper.snappedMinuteOfDay(forY: value.location.y, hourHeight: hourHeight)
+                let low = min(sMin, eMin)
+                let high = max(low + 15, max(sMin, eMin))
+                let dayStart = calendar.startOfDay(for: day)
+                if let start = calendar.date(byAdding: .minute, value: low, to: dayStart),
+                   let end = calendar.date(byAdding: .minute, value: high, to: dayStart) {
+                    pendingManualLogSlot = ManualLogSlot(day: dayStart, startTime: start, endTime: end)
+                }
+                dragDay = nil
+                dragStartMinute = nil
+                dragEndMinute = nil
+            }
+    }
+
+    private func dragPreviewBlock(startMinute: Int, endMinute: Int, isCompact: Bool) -> some View {
+        let low = startMinute
+        let high = max(low + 15, endMinute)
+        let topOffset = CGFloat(Double(low) / 60.0) * hourHeight
+        let height = max(20, CGFloat(Double(high - low) / 60.0) * hourHeight)
+        let dayStart = calendar.startOfDay(for: dragDay ?? anchorDate)
+        let start = calendar.date(byAdding: .minute, value: low, to: dayStart) ?? dayStart
+        let end = calendar.date(byAdding: .minute, value: high, to: dayStart) ?? dayStart
+
+        return HStack {
+            Text(isCompact
+                 ? "\(high - low)m"
+                 : "\(start.formatted(date: .omitted, time: .shortened)) – \(end.formatted(date: .omitted, time: .shortened))")
+                .font(.caption2.monospacedDigit().weight(.semibold))
+                .foregroundStyle(.primary)
+            Spacer()
+        }
+        .padding(.horizontal, 8)
+        .frame(height: height)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.14)))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .foregroundStyle(Color.primary.opacity(0.65))
+        )
         .offset(y: topOffset)
     }
 
@@ -695,5 +824,113 @@ struct CalendarTimelineView: View {
             cells.append(nil)
         }
         return cells
+    }
+}
+
+private struct ManualTimelineLogSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(TimerEngine.self) private var timerEngine
+    @Environment(ThemeManager.self) private var themeManager
+
+    let slot: ManualLogSlot
+    let tasks: [TaskItem]
+
+    @State private var selectedTaskID: UUID?
+    @State private var newTaskTitle = ""
+
+    init(slot: ManualLogSlot, tasks: [TaskItem]) {
+        self.slot = slot
+        self.tasks = tasks
+        _selectedTaskID = State(initialValue: tasks.first?.id)
+    }
+
+    private var canSave: Bool {
+        !newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedTaskID != nil
+    }
+
+    var body: some View {
+        ZStack {
+            AmbientBoardBackground(gradientEndRadius: 240, bottomOpacityScale: 0.7)
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Log Focus Session")
+                            .font(.system(.title3, design: .rounded).weight(.bold))
+                        Text("\(slot.day.formatted(date: .abbreviated, time: .omitted)) · \(slot.startTime.formatted(date: .omitted, time: .shortened)) – \(slot.endTime.formatted(date: .omitted, time: .shortened))")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 26, height: 26)
+                            .background(Circle().fill(Color.primary.opacity(0.06)))
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    TextField("Or create a new task...", text: $newTaskTitle)
+                        .textFieldStyle(.plain)
+                        .font(.callout.weight(.medium))
+
+                    if !tasks.isEmpty && newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Divider().opacity(0.35)
+                        Picker("Task", selection: $selectedTaskID) {
+                            ForEach(tasks) { task in
+                                Text(task.title).tag(Optional(task.id))
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    }
+                }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius).fill(ZeroInUI.cardSurface(for: colorScheme)))
+                .overlay(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+
+                HStack {
+                    Spacer()
+                    Button("Cancel") { dismiss() }
+                        .buttonStyle(.plain)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(Color.primary.opacity(0.06)))
+
+                    Button("Log Session") {
+                        let trimmed = newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let targetTask: TaskItem?
+                        if !trimmed.isEmpty {
+                            targetTask = timerEngine.createTask(rawInput: trimmed, markToday: false)
+                        } else {
+                            targetTask = tasks.first(where: { $0.id == selectedTaskID })
+                        }
+                        if let targetTask {
+                            timerEngine.addManualSession(to: targetTask, startTime: slot.startTime, endTime: slot.endTime)
+                        }
+                        dismiss()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+                    .disabled(!canSave)
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(20)
+        }
+        .frame(width: 380)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

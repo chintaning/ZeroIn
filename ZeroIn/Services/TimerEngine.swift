@@ -43,9 +43,22 @@ final class TimerEngine {
     private let userDefaults: UserDefaults
     private let dateProvider: () -> Date
 
-    private(set) var activeTask: TaskItem?
-    private(set) var activeSession: TimeSession?
+    private(set) var activeSessionsByTaskID: [UUID: TimeSession] = [:]
+    private(set) var activeTasksOrdered: [TaskItem] = []
     private(set) var currentTime: Date
+
+    var activeTask: TaskItem? {
+        activeTasksOrdered.last
+    }
+
+    var activeSession: TimeSession? {
+        guard let activeTask else { return nil }
+        return activeSessionsByTaskID[activeTask.id]
+    }
+
+    var activeCount: Int {
+        activeTasksOrdered.count
+    }
 
     var focusMode: FocusMode {
         didSet {
@@ -92,7 +105,7 @@ final class TimerEngine {
     }
 
     func isRunning(_ task: TaskItem) -> Bool {
-        activeTask?.id == task.id && activeSession != nil
+        activeSessionsByTaskID[task.id] != nil
     }
 
     /// Cumulative elapsed time across all sessions for the currently active task.
@@ -187,7 +200,7 @@ final class TimerEngine {
 
     func archiveTask(_ task: TaskItem) {
         if isRunning(task) {
-            pause()
+            pause(task: task)
         }
         task.isArchived = true
         task.archivedAt = dateProvider()
@@ -203,7 +216,7 @@ final class TimerEngine {
 
     func moveTaskToTomorrow(_ task: TaskItem, calendar: Calendar = .current) {
         if isRunning(task) {
-            pause()
+            pause(task: task)
         }
         let todayStart = calendar.startOfDay(for: dateProvider())
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: todayStart) ?? todayStart.addingTimeInterval(86_400)
@@ -214,7 +227,7 @@ final class TimerEngine {
 
     func moveTaskToBacklog(_ task: TaskItem, calendar: Calendar = .current) {
         if isRunning(task) {
-            pause()
+            pause(task: task)
         }
         let todayStart = calendar.startOfDay(for: dateProvider())
         let endOfToday = calendar.date(byAdding: .day, value: 1, to: todayStart) ?? todayStart.addingTimeInterval(86_400)
@@ -248,12 +261,8 @@ final class TimerEngine {
     }
 
     func play(task: TaskItem) {
-        if activeTask?.id == task.id, activeSession != nil {
+        if isRunning(task) {
             return
-        }
-
-        if activeSession != nil {
-            pause()
         }
 
         if task.isCompleted || task.status != .inProgress {
@@ -267,8 +276,8 @@ final class TimerEngine {
         modelContext.insert(session)
         task.sessions.append(session)
 
-        activeTask = task
-        activeSession = session
+        activeSessionsByTaskID[task.id] = session
+        activeTasksOrdered.append(task)
         userDefaults.set(task.id.uuidString, forKey: HeartbeatKey.lastTaskID)
         saveContext()
 
@@ -287,40 +296,68 @@ final class TimerEngine {
         }
     }
 
-    func pause() {
-        stopTicker()
-        notificationService.cancelMilestones()
-        clearHeartbeat()
-
-        guard let session = activeSession else {
-            activeTask = nil
+    func pause(task: TaskItem) {
+        guard let session = activeSessionsByTaskID.removeValue(forKey: task.id) else {
             return
         }
 
         let now = dateProvider()
         currentTime = now
         session.close(at: now)
+        activeTasksOrdered.removeAll { $0.id == task.id }
 
-        if let pausedTask = activeTask, pausedTask.status == .inProgress {
-            pausedTask.status = .todo
+        if task.status == .inProgress {
+            task.status = .todo
         }
 
-        activeSession = nil
-        activeTask = nil
+        if activeSessionsByTaskID.isEmpty {
+            stopTicker()
+            notificationService.cancelMilestones()
+            clearHeartbeat()
+        } else if let latestSession = activeSession {
+            recordHeartbeat(sessionID: latestSession.id, date: now)
+        }
+
+        saveContext()
+    }
+
+    func pause() {
+        stopTicker()
+        notificationService.cancelMilestones()
+        clearHeartbeat()
+
+        guard !activeSessionsByTaskID.isEmpty else {
+            activeTasksOrdered.removeAll()
+            return
+        }
+
+        let now = dateProvider()
+        currentTime = now
+        for task in activeTasksOrdered {
+            if let session = activeSessionsByTaskID[task.id] {
+                session.close(at: now)
+            }
+            if task.status == .inProgress {
+                task.status = .todo
+            }
+        }
+
+        activeSessionsByTaskID.removeAll()
+        activeTasksOrdered.removeAll()
         saveContext()
     }
 
     func toggle(task: TaskItem) {
         if isRunning(task) {
-            pause()
+            pause(task: task)
         } else {
             play(task: task)
         }
     }
 
-    /// Toggles the currently running task, or resumes the most recently played / first active task.
+    /// Toggles the currently running tasks, or resumes the most recently played / first active task.
     func toggleActiveOrLastTask() {
-        if activeSession != nil {
+        if !activeSessionsByTaskID.isEmpty {
             pause()
             return
         }
@@ -342,7 +379,7 @@ final class TimerEngine {
     func toggleCompletion(for task: TaskItem) {
         if !task.isCompleted {
             if isRunning(task) {
-                pause()
+                pause(task: task)
             }
             task.status = .done
             task.completedAt = dateProvider()
@@ -354,7 +391,7 @@ final class TimerEngine {
 
     func moveTask(_ task: TaskItem, to status: TaskStatus, insertAt targetIndex: Int? = nil, within columnTasks: [TaskItem] = []) {
         if status == .done, isRunning(task) {
-            pause()
+            pause(task: task)
         }
 
         let now = dateProvider()
@@ -471,21 +508,60 @@ final class TimerEngine {
             project: task.project
         )
         modelContext.insert(copy)
+        for subtask in task.sortedSubtasks {
+            let copiedSubtask = SubtaskItem(
+                title: subtask.title,
+                isCompleted: false,
+                sortOrder: subtask.sortOrder,
+                createdAt: dateProvider(),
+                task: copy
+            )
+            modelContext.insert(copiedSubtask)
+            copy.subtasks.append(copiedSubtask)
+        }
         saveContext()
         return copy
     }
 
+    @discardableResult
+    func addSubtask(title: String, to task: TaskItem) -> SubtaskItem? {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let nextOrder = (task.subtasks.map(\.sortOrder).max() ?? -1) + 1
+        let subtask = SubtaskItem(
+            title: trimmed,
+            isCompleted: false,
+            sortOrder: nextOrder,
+            createdAt: dateProvider(),
+            task: task
+        )
+        modelContext.insert(subtask)
+        task.subtasks.append(subtask)
+        saveContext()
+        return subtask
+    }
+
+    func toggleSubtask(_ subtask: SubtaskItem) {
+        subtask.isCompleted.toggle()
+        saveContext()
+    }
+
+    func deleteSubtask(_ subtask: SubtaskItem) {
+        modelContext.delete(subtask)
+        saveContext()
+    }
+
     func deleteTask(_ task: TaskItem) {
         if isRunning(task) {
-            pause()
+            pause(task: task)
         }
         modelContext.delete(task)
         saveContext()
     }
 
     func deleteProject(_ project: Project) {
-        if let activeTask, activeTask.project?.id == project.id {
-            activeTask.project = nil
+        for active in activeTasksOrdered where active.project?.id == project.id {
+            active.project = nil
         }
         modelContext.delete(project)
         saveContext()
@@ -497,12 +573,14 @@ final class TimerEngine {
     }
 
     func deleteSession(_ session: TimeSession) {
-        if activeSession?.id == session.id {
-            stopTicker()
-            notificationService.cancelMilestones()
-            clearHeartbeat()
-            activeSession = nil
-            activeTask = nil
+        if let match = activeSessionsByTaskID.first(where: { $0.value.id == session.id }) {
+            activeSessionsByTaskID.removeValue(forKey: match.key)
+            activeTasksOrdered.removeAll { $0.id == match.key }
+            if activeSessionsByTaskID.isEmpty {
+                stopTicker()
+                notificationService.cancelMilestones()
+                clearHeartbeat()
+            }
         }
         modelContext.delete(session)
         saveContext()

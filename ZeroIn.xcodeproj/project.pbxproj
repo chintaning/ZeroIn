@@ -9,9 +9,11 @@
 		59451FD89A8E14EB54BB9444 /* ZeroInApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75EDEF2CD436FBDEA3B297A7 /* ZeroInApp.swift */; };
 		E2675D1A0EAC5C34C35CBBCD /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DA10D05051311B4B655F240 /* AppDelegate.swift */; };
 		0D8E6ECB2AB113AE1B12CDCD /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F13501296AFC50A727A21CC /* MenuBarController.swift */; };
+		8840BF6B50AD24FB7AEE9D6A /* QuickAddSpotlightController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63B1E2A90328AE56EA617836 /* QuickAddSpotlightController.swift */; };
 		22D6A1E6722C7B67F12E21BE /* Project.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BF84A156E723A76C09FE69F /* Project.swift */; };
 		A9727D3926827F5B70337EDB /* TaskItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02ACCF56408652A8BD467395 /* TaskItem.swift */; };
 		3641D6715DC2E121748C574D /* TimeSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0939B50418691FEC493EE /* TimeSession.swift */; };
+		C8885CC90D450A210CD374B1 /* SubtaskItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E38C4CD0678C7087233CFC8 /* SubtaskItem.swift */; };
 		D48E0FACDA587C469398DC2A /* PersistenceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF48F05AE1CD615F6ACB6711 /* PersistenceController.swift */; };
 		FFEF6012BAC73796300F8347 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 511ABC2D7E6CF93E8D931478 /* NotificationService.swift */; };
 		F082B8A465B81CB49B227773 /* QuickAddParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 111ABE878CAC679400D222F2 /* QuickAddParser.swift */; };
@@ -24,6 +26,7 @@
 		00859F04E4FA00417A522667 /* ColorPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6803BDFF95ED6320483EB4E8 /* ColorPalette.swift */; };
 		4BFBC91BC557537E92CF2E0E /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBBDB1CF41079115D49C642 /* DesignSystem.swift */; };
 		8E3F3BF66BFC167C536F3761 /* TaskRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C332727C60946F183A91BD84 /* TaskRowView.swift */; };
+		FC905B06C9C40F8BF682C5AF /* QuickAddSpotlightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 589C21A3307568B6530F20B1 /* QuickAddSpotlightView.swift */; };
 		8801F2137799B847C8E87FA4 /* MenuBarPopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85A470947F53686B5F1C4A9F /* MenuBarPopoverView.swift */; };
 		90EDECC3F83C9B403737FFB0 /* KanbanBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B83DE507DEC80A83A2F37F67 /* KanbanBoardView.swift */; };
 		DEE5A1A858B214ACA60ECAF2 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38CD9D62F3C91307C9F2C2FE /* MainWindowView.swift */; };
@@ -61,9 +64,11 @@
 		75EDEF2CD436FBDEA3B297A7 /* ZeroInApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZeroInApp.swift; sourceTree = "<group>"; };
 		2DA10D05051311B4B655F240 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		5F13501296AFC50A727A21CC /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarController.swift; sourceTree = "<group>"; };
+		63B1E2A90328AE56EA617836 /* QuickAddSpotlightController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAddSpotlightController.swift; sourceTree = "<group>"; };
 		9BF84A156E723A76C09FE69F /* Project.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Project.swift; sourceTree = "<group>"; };
 		02ACCF56408652A8BD467395 /* TaskItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskItem.swift; sourceTree = "<group>"; };
 		A7C0939B50418691FEC493EE /* TimeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeSession.swift; sourceTree = "<group>"; };
+		3E38C4CD0678C7087233CFC8 /* SubtaskItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtaskItem.swift; sourceTree = "<group>"; };
 		DF48F05AE1CD615F6ACB6711 /* PersistenceController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceController.swift; sourceTree = "<group>"; };
 		511ABC2D7E6CF93E8D931478 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		111ABE878CAC679400D222F2 /* QuickAddParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAddParser.swift; sourceTree = "<group>"; };
@@ -76,6 +81,7 @@
 		6803BDFF95ED6320483EB4E8 /* ColorPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorPalette.swift; sourceTree = "<group>"; };
 		5CBBDB1CF41079115D49C642 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		C332727C60946F183A91BD84 /* TaskRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskRowView.swift; sourceTree = "<group>"; };
+		589C21A3307568B6530F20B1 /* QuickAddSpotlightView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAddSpotlightView.swift; sourceTree = "<group>"; };
 		85A470947F53686B5F1C4A9F /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarPopoverView.swift; sourceTree = "<group>"; };
 		B83DE507DEC80A83A2F37F67 /* KanbanBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanbanBoardView.swift; sourceTree = "<group>"; };
 		38CD9D62F3C91307C9F2C2FE /* MainWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowView.swift; sourceTree = "<group>"; };
@@ -146,6 +152,7 @@
 				75EDEF2CD436FBDEA3B297A7 /* ZeroInApp.swift */,
 				2DA10D05051311B4B655F240 /* AppDelegate.swift */,
 				5F13501296AFC50A727A21CC /* MenuBarController.swift */,
+				63B1E2A90328AE56EA617836 /* QuickAddSpotlightController.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -156,6 +163,7 @@
 				9BF84A156E723A76C09FE69F /* Project.swift */,
 				02ACCF56408652A8BD467395 /* TaskItem.swift */,
 				A7C0939B50418691FEC493EE /* TimeSession.swift */,
+				3E38C4CD0678C7087233CFC8 /* SubtaskItem.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -192,6 +200,7 @@
 				6803BDFF95ED6320483EB4E8 /* ColorPalette.swift */,
 				5CBBDB1CF41079115D49C642 /* DesignSystem.swift */,
 				C332727C60946F183A91BD84 /* TaskRowView.swift */,
+				589C21A3307568B6530F20B1 /* QuickAddSpotlightView.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -335,9 +344,11 @@
 				59451FD89A8E14EB54BB9444 /* ZeroInApp.swift in Sources */,
 				E2675D1A0EAC5C34C35CBBCD /* AppDelegate.swift in Sources */,
 				0D8E6ECB2AB113AE1B12CDCD /* MenuBarController.swift in Sources */,
+				8840BF6B50AD24FB7AEE9D6A /* QuickAddSpotlightController.swift in Sources */,
 				22D6A1E6722C7B67F12E21BE /* Project.swift in Sources */,
 				A9727D3926827F5B70337EDB /* TaskItem.swift in Sources */,
 				3641D6715DC2E121748C574D /* TimeSession.swift in Sources */,
+				C8885CC90D450A210CD374B1 /* SubtaskItem.swift in Sources */,
 				D48E0FACDA587C469398DC2A /* PersistenceController.swift in Sources */,
 				FFEF6012BAC73796300F8347 /* NotificationService.swift in Sources */,
 				F082B8A465B81CB49B227773 /* QuickAddParser.swift in Sources */,
@@ -350,6 +361,7 @@
 				00859F04E4FA00417A522667 /* ColorPalette.swift in Sources */,
 				4BFBC91BC557537E92CF2E0E /* DesignSystem.swift in Sources */,
 				8E3F3BF66BFC167C536F3761 /* TaskRowView.swift in Sources */,
+				FC905B06C9C40F8BF682C5AF /* QuickAddSpotlightView.swift in Sources */,
 				8801F2137799B847C8E87FA4 /* MenuBarPopoverView.swift in Sources */,
 				90EDECC3F83C9B403737FFB0 /* KanbanBoardView.swift in Sources */,
 				DEE5A1A858B214ACA60ECAF2 /* MainWindowView.swift in Sources */,

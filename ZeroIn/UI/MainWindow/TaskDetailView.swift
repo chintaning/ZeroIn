@@ -17,6 +17,7 @@ struct TaskDetailView: View {
     @State private var editingSession: TimeSession?
     @State private var isAddingSession = false
     @State private var showDeleteConfirmation = false
+    @State private var newSubtaskTitle = ""
 
     private var isRunning: Bool {
         timerEngine.isRunning(task)
@@ -43,6 +44,17 @@ struct TaskDetailView: View {
                     )
 
                 notesSection
+                    .padding(14)
+                    .background(
+                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                            .fill(ZeroInUI.bentoSurface(for: colorScheme))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                    )
+
+                subtasksSection
                     .padding(14)
                     .background(
                         RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
@@ -331,6 +343,107 @@ struct TaskDetailView: View {
                 .onChange(of: task.notes) { _, _ in
                     timerEngine.saveContext()
                 }
+        }
+    }
+
+    private var subtasksSection: some View {
+        let items = task.sortedSubtasks
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Checklist")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if let label = task.subtaskProgressLabel {
+                    Text(label)
+                        .font(.caption2.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.primary.opacity(0.07)))
+                }
+            }
+
+            HStack(spacing: 8) {
+                TextField("Add step...", text: $newSubtaskTitle)
+                    .textFieldStyle(.plain)
+                    .font(.callout)
+                    .onSubmit {
+                        addNewSubtask()
+                    }
+
+                if !newSubtaskTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button {
+                        addNewSubtask()
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
+                            .frame(width: 22, height: 22)
+                            .background(Circle().fill(Color.primary))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.primary.opacity(0.04))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+            )
+
+            if !items.isEmpty {
+                VStack(spacing: 6) {
+                    ForEach(items) { subtask in
+                        HStack(spacing: 8) {
+                            Button {
+                                withAnimation(.snappy(duration: 0.18)) {
+                                    timerEngine.toggleSubtask(subtask)
+                                }
+                            } label: {
+                                Image(systemName: subtask.isCompleted ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(subtask.isCompleted ? Color.primary : .secondary)
+                            }
+                            .buttonStyle(.plain)
+
+                            Text(subtask.title)
+                                .font(.callout)
+                                .strikethrough(subtask.isCompleted)
+                                .foregroundStyle(subtask.isCompleted ? .secondary : .primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+
+                            Button {
+                                withAnimation(.snappy(duration: 0.18)) {
+                                    timerEngine.deleteSubtask(subtask)
+                                }
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Delete step")
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(Color.primary.opacity(0.03))
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private func addNewSubtask() {
+        if timerEngine.addSubtask(title: newSubtaskTitle, to: task) != nil {
+            newSubtaskTitle = ""
         }
     }
 
