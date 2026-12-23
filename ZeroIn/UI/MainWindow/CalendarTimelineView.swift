@@ -811,6 +811,43 @@ struct CalendarTimelineView: View {
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            let isRunning = timerEngine.isRunning(block.task)
+            Button {
+                timerEngine.toggle(task: block.task)
+            } label: {
+                Label(isRunning ? "Pause Timer" : "Start Timer", systemImage: isRunning ? "pause.fill" : "play.fill")
+            }
+
+            Button {
+                timerEngine.toggleCompletion(for: block.task)
+            } label: {
+                Label(block.task.isCompleted ? "Reopen Task" : "Mark Complete", systemImage: block.task.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle")
+            }
+
+            Button {
+                selectedTask = block.task
+            } label: {
+                Label("Open Task Details", systemImage: "sidebar.right")
+            }
+
+            Divider()
+
+            Button {
+                selectedTask = timerEngine.duplicateTask(block.task)
+            } label: {
+                Label("Duplicate Task", systemImage: "plus.square.on.square")
+            }
+
+            if !block.isRunning {
+                Divider()
+                Button(role: .destructive) {
+                    timerEngine.deleteSession(block.session)
+                } label: {
+                    Label("Delete Session", systemImage: "trash")
+                }
+            }
+        }
         .offset(y: topOffset)
     }
 
@@ -988,6 +1025,58 @@ struct CalendarTimelineView: View {
                         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .onTapGesture {
                             selectedTask = task
+                        }
+                        .contextMenu {
+                            Button {
+                                timerEngine.toggle(task: task)
+                            } label: {
+                                Label(isRunning ? "Pause Timer" : "Start Timer", systemImage: isRunning ? "pause.fill" : "play.fill")
+                            }
+
+                            Button {
+                                timerEngine.toggleCompletion(for: task)
+                            } label: {
+                                Label(task.isCompleted ? "Reopen Task" : "Mark Complete", systemImage: task.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.circle")
+                            }
+
+                            Button {
+                                task.isToday.toggle()
+                                timerEngine.saveContext()
+                            } label: {
+                                Label(task.isToday ? "Remove from Today" : "Add to Today", systemImage: task.isToday ? "star.slash" : "star.fill")
+                            }
+
+                            Button {
+                                timerEngine.addManualSession(
+                                    to: task,
+                                    startTime: Date().addingTimeInterval(-1800),
+                                    endTime: Date()
+                                )
+                            } label: {
+                                Label("Log 30m Now", systemImage: "clock.badge.checkmark")
+                            }
+
+                            Divider()
+
+                            Button {
+                                selectedTask = timerEngine.duplicateTask(task)
+                            } label: {
+                                Label("Duplicate", systemImage: "plus.square.on.square")
+                            }
+
+                            Button {
+                                timerEngine.archiveTask(task)
+                            } label: {
+                                Label("Move to Archive", systemImage: "archivebox")
+                            }
+
+                            Divider()
+
+                            Button(role: .destructive) {
+                                timerEngine.deleteTask(task)
+                            } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
                         }
                         .draggable(task.id.uuidString)
                     }
