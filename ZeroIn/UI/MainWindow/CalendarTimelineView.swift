@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum CalendarDisplayMode: String, CaseIterable, Identifiable {
     case day = "Day"
@@ -109,6 +110,10 @@ struct CalendarTimelineView: View {
     @State private var pendingManualLogSlot: ManualLogSlot?
     @State private var resizingSessionID: UUID?
     @State private var resizingEndMinute: Int?
+    @State private var showTaskSidebar = true
+    @State private var sidebarSearch = ""
+    @State private var dropPreviewDay: Date?
+    @State private var dropPreviewMinute: Int?
 
     private let hourHeight: CGFloat = 54
     private let timeAxisWidth: CGFloat = 52
@@ -172,17 +177,30 @@ struct CalendarTimelineView: View {
             Group {
                 switch mode {
                 case .day:
-                    dailyTimelineView
-                        .transition(.opacity)
+                    HStack(spacing: 0) {
+                        if showTaskSidebar {
+                            calendarTaskSidebar
+                            Divider().opacity(0.45)
+                        }
+                        dailyTimelineView
+                    }
+                    .transition(.opacity)
                 case .week:
-                    weeklyTimelineView
-                        .transition(.opacity)
+                    HStack(spacing: 0) {
+                        if showTaskSidebar {
+                            calendarTaskSidebar
+                            Divider().opacity(0.45)
+                        }
+                        weeklyTimelineView
+                    }
+                    .transition(.opacity)
                 case .month:
                     monthlyCalendarView
                         .transition(.opacity)
                 }
             }
             .animation(.snappy(duration: 0.2), value: mode)
+            .animation(.snappy(duration: 0.2), value: showTaskSidebar)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(item: $pendingManualLogSlot) { slot in
@@ -197,6 +215,24 @@ struct CalendarTimelineView: View {
 
     private var headerControls: some View {
         HStack(spacing: 12) {
+            if mode != .month {
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) {
+                        showTaskSidebar.toggle()
+                    }
+                } label: {
+                    Image(systemName: "sidebar.left")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(showTaskSidebar ? themeManager.accentForeground(for: colorScheme) : .secondary)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(showTaskSidebar ? themeManager.accentFill(for: colorScheme) : ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help(showTaskSidebar ? "Hide Tasks Sidebar" : "Show Tasks Sidebar")
+            }
+
             HStack(spacing: 6) {
                 Button {
                     shiftPeriod(by: -1)
@@ -329,6 +365,12 @@ struct CalendarTimelineView: View {
                                 .padding(.horizontal, 10)
                         }
 
+                        if let dropDay = dropPreviewDay, calendar.isDate(dropDay, inSameDayAs: anchorDate),
+                           let dropMin = dropPreviewMinute {
+                            dragPreviewBlock(startMinute: dropMin, endMinute: min(24 * 60, dropMin + 30), isCompact: false)
+                                .padding(.horizontal, 10)
+                        }
+
                         ForEach(blocks) { block in
                             timelineBlockCard(block, isCompact: false, day: anchorDate)
                                 .padding(.horizontal, 10)
@@ -354,6 +396,22 @@ struct CalendarTimelineView: View {
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .contentShape(Rectangle())
                     .gesture(dragToLogGesture(for: anchorDate))
+                    .onDrop(of: [.utf8PlainText, .plainText], delegate: TimelineDropDelegate(
+                        day: anchorDate,
+                        hourHeight: hourHeight,
+                        calendar: calendar,
+                        onHoverMinute: { minute in
+                            dropPreviewDay = anchorDate
+                            dropPreviewMinute = minute
+                        },
+                        onExit: {
+                            dropPreviewDay = nil
+                            dropPreviewMinute = nil
+                        },
+                        onDropTaskID: { taskID, minute in
+                            handleTaskDrop(taskID: taskID, on: anchorDate, startMinute: minute)
+                        }
+                    ))
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
@@ -462,6 +520,12 @@ struct CalendarTimelineView: View {
                                             .padding(.horizontal, 3)
                                     }
 
+                                    if let dropDay = dropPreviewDay, calendar.isDate(dropDay, inSameDayAs: day),
+                                       let dropMin = dropPreviewMinute {
+                                        dragPreviewBlock(startMinute: dropMin, endMinute: min(24 * 60, dropMin + 30), isCompact: true)
+                                            .padding(.horizontal, 3)
+                                    }
+
                                     ForEach(blocks) { block in
                                         timelineBlockCard(block, isCompact: true, day: day)
                                             .padding(.horizontal, 3)
@@ -471,6 +535,24 @@ struct CalendarTimelineView: View {
                                 .frame(maxWidth: .infinity, alignment: .topLeading)
                                 .contentShape(Rectangle())
                                 .gesture(dragToLogGesture(for: day))
+                                .onDrop(of: [.utf8PlainText, .plainText], delegate: TimelineDropDelegate(
+                                    day: day,
+                                    hourHeight: hourHeight,
+                                    calendar: calendar,
+                                    onHoverMinute: { minute in
+                                        dropPreviewDay = day
+                                        dropPreviewMinute = minute
+                                    },
+                                    onExit: {
+                                        if let dropPreviewDay, calendar.isDate(dropPreviewDay, inSameDayAs: day) {
+                                            self.dropPreviewDay = nil
+                                            self.dropPreviewMinute = nil
+                                        }
+                                    },
+                                    onDropTaskID: { taskID, minute in
+                                        handleTaskDrop(taskID: taskID, on: day, startMinute: minute)
+                                    }
+                                ))
                                 .overlay(alignment: .leading) {
                                     Rectangle()
                                         .fill(ZeroInUI.hairlineBorder)
@@ -824,6 +906,152 @@ struct CalendarTimelineView: View {
             cells.append(nil)
         }
         return cells
+    }
+
+    private var sidebarFilteredTasks: [TaskItem] {
+        let base = allTasks.filter { !$0.isArchived && !$0.isCompleted }
+        let query = sidebarSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return base }
+        return base.filter {
+            $0.title.localizedCaseInsensitiveContains(query)
+                || ($0.project?.name.localizedCaseInsensitiveContains(query) ?? false)
+        }
+    }
+
+    private var calendarTaskSidebar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("TASKS")
+                    .font(.caption2.weight(.bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.tertiary)
+                Text("Drag onto timeline to log 30m")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
+
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                TextField("Filter tasks...", text: $sidebarSearch)
+                    .textFieldStyle(.plain)
+                    .font(.caption)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            .padding(.horizontal, 12)
+
+            ScrollView {
+                LazyVStack(spacing: 6) {
+                    ForEach(sidebarFilteredTasks) { task in
+                        let isRunning = timerEngine.isRunning(task)
+                        HStack(spacing: 7) {
+                            Image(systemName: task.project?.iconName ?? "circle")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(task.title)
+                                    .font(.caption.weight(.medium))
+                                    .lineLimit(1)
+                                if let project = task.project {
+                                    Text(project.name)
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(.tertiary)
+                                        .lineLimit(1)
+                                }
+                            }
+
+                            Spacer(minLength: 4)
+
+                            if isRunning {
+                                Circle()
+                                    .fill(Color.primary)
+                                    .frame(width: 5, height: 5)
+                            }
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 7)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(ZeroInUI.cardSurface(for: colorScheme))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(selectedTask?.id == task.id ? Color.primary.opacity(0.65) : ZeroInUI.hairlineBorder, lineWidth: 1)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .onTapGesture {
+                            selectedTask = task
+                        }
+                        .draggable(task.id.uuidString)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 14)
+            }
+        }
+        .frame(width: 224)
+        .background(ZeroInUI.sidebarSurface(for: colorScheme))
+    }
+
+    private func handleTaskDrop(taskID: UUID, on day: Date, startMinute: Int) {
+        dropPreviewDay = nil
+        dropPreviewMinute = nil
+        guard let task = allTasks.first(where: { $0.id == taskID }) else { return }
+        let dayStart = calendar.startOfDay(for: day)
+        let clampedStart = max(0, min(24 * 60 - 15, startMinute))
+        let endMinute = min(24 * 60, clampedStart + 30)
+        guard let start = calendar.date(byAdding: .minute, value: clampedStart, to: dayStart),
+              let end = calendar.date(byAdding: .minute, value: endMinute, to: dayStart) else {
+            return
+        }
+        timerEngine.addManualSession(to: task, startTime: start, endTime: end)
+        selectedTask = task
+    }
+}
+
+private struct TimelineDropDelegate: DropDelegate {
+    let day: Date
+    let hourHeight: CGFloat
+    let calendar: Calendar
+    let onHoverMinute: (Int) -> Void
+    let onExit: () -> Void
+    let onDropTaskID: (UUID, Int) -> Void
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        let minute = TimelineLayoutHelper.snappedMinuteOfDay(forY: info.location.y, hourHeight: hourHeight)
+        onHoverMinute(minute)
+        return DropProposal(operation: .copy)
+    }
+
+    func dropExited(info: DropInfo) {
+        onExit()
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        let minute = TimelineLayoutHelper.snappedMinuteOfDay(forY: info.location.y, hourHeight: hourHeight)
+        let providers = info.itemProviders(for: [.utf8PlainText, .plainText])
+        guard let provider = providers.first else {
+            onExit()
+            return false
+        }
+        provider.loadObject(ofClass: NSString.self) { item, _ in
+            guard let str = item as? String,
+                  let uuid = UUID(uuidString: str.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+                Task { @MainActor in onExit() }
+                return
+            }
+            Task { @MainActor in
+                onDropTaskID(uuid, minute)
+            }
+        }
+        return true
     }
 }
 
