@@ -346,4 +346,35 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertEqual(task.subtasks.count, 1)
         XCTAssertEqual(task.subtaskProgressLabel, "1/1")
     }
+
+    func testBoardStatusStoreAddRenameReorderAndDeleteMigratesTasks() throws {
+        let suiteName = "zeroin.tests.boardStatus.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = BoardStatusStore(userDefaults: defaults)
+        XCTAssertEqual(store.orderedStatuses.count, 3)
+
+        let review = try XCTUnwrap(store.addStatus(title: "In Review", symbolName: "eye.circle.fill"))
+        XCTAssertEqual(store.orderedStatuses.count, 4)
+        XCTAssertEqual(store.orderedStatuses[2].id, review.id)
+        XCTAssertTrue(store.orderedStatuses[3].isDone)
+
+        store.updateStatus(id: review.id, title: "QA Review", symbolName: "sparkles")
+        XCTAssertEqual(store.orderedStatuses[2].title, "QA Review")
+        XCTAssertEqual(store.orderedStatuses[2].symbolName, "sparkles")
+
+        let task = try XCTUnwrap(engine.createTask(rawInput: "Verify PR"))
+        engine.moveTask(task, to: review)
+        XCTAssertEqual(task.customStatusID, review.id)
+        XCTAssertEqual(store.resolve(for: task).id, review.id)
+
+        store.moveStatus(id: review.id, direction: -1)
+        XCTAssertEqual(store.orderedStatuses[1].id, review.id)
+
+        store.deleteStatus(id: review.id, migratingTasksIn: [task])
+        XCTAssertEqual(store.orderedStatuses.count, 3)
+        XCTAssertNil(task.customStatusID)
+        XCTAssertEqual(task.status, .todo)
+    }
 }

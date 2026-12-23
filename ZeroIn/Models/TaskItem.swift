@@ -79,6 +79,7 @@ final class TaskItem {
     var completedAt: Date?
     var priorityRawValue: Int
     var statusRawValue: Int = 0
+    var customStatusID: UUID? = nil
     var dueDate: Date?
     var isToday: Bool
     var sortOrder: Int
@@ -136,6 +137,7 @@ final class TaskItem {
             return parsed == .done ? .todo : parsed
         }
         set {
+            customStatusID = nil
             statusRawValue = newValue.rawValue
             if newValue == .done {
                 if !isCompleted {

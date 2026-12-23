@@ -10,6 +10,22 @@ enum BentoWorkspaceTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum WorkspaceDisplayMode: String, CaseIterable, Identifiable {
+    case tiles = "Tiles"
+    case kanban = "Kanban"
+    case queue = "Focus Queue"
+
+    var id: String { rawValue }
+
+    var symbolName: String {
+        switch self {
+        case .tiles: return "square.grid.2x2"
+        case .kanban: return "rectangle.split.3x1"
+        case .queue: return "list.bullet.indent"
+        }
+    }
+}
+
 enum BentoPriorityFilter: String, CaseIterable, Identifiable {
     case all = "All Priorities"
     case high = "High"
@@ -67,6 +83,8 @@ struct BentoWorkspaceView: View {
     let onEditProject: (Project) -> Void
 
     @State private var activeTab: BentoWorkspaceTab = .focusToday
+    @AppStorage("zeroin.viewMode.today") private var todayViewModeRaw: String = WorkspaceDisplayMode.tiles.rawValue
+    @AppStorage("zeroin.viewMode.projects") private var projectsViewModeRaw: String = WorkspaceDisplayMode.tiles.rawValue
     @State private var expandedProjectID: UUID?
     @State private var showingUnassignedExpanded = false
     @State private var showCompletedInProject = false
@@ -216,6 +234,68 @@ struct BentoWorkspaceView: View {
         }
     }
 
+    private var currentDisplayMode: WorkspaceDisplayMode {
+        let raw = activeTab == .focusToday ? todayViewModeRaw : projectsViewModeRaw
+        return WorkspaceDisplayMode(rawValue: raw) ?? .tiles
+    }
+
+    private func setCurrentDisplayMode(_ mode: WorkspaceDisplayMode) {
+        if activeTab == .focusToday {
+            todayViewModeRaw = mode.rawValue
+        } else if activeTab == .allProjects {
+            projectsViewModeRaw = mode.rawValue
+        }
+    }
+
+    private func scopedTasksForBoardOrQueue(project: Project?, unassignedOnly: Bool = false) -> [TaskItem] {
+        var result = allTasks.filter { !$0.isArchived }
+
+        if activeTab == .focusToday {
+            result = result.filter { $0.isIncludedInToday }
+        } else if let project {
+            result = result.filter { $0.project?.id == project.id }
+        } else if unassignedOnly {
+            result = result.filter { $0.project == nil }
+        }
+
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !query.isEmpty {
+            result = result.filter {
+                $0.title.localizedCaseInsensitiveContains(query)
+                    || $0.notes.localizedCaseInsensitiveContains(query)
+                    || ($0.project?.name.localizedCaseInsensitiveContains(query) ?? false)
+            }
+        }
+
+        if priorityFilter != .all {
+            result = result.filter { task in
+                switch priorityFilter {
+                case .all: return true
+                case .high: return task.priority == .high
+                case .medium: return task.priority == .medium
+                case .low: return task.priority == .low
+                case .none: return task.priority == .none
+                }
+            }
+        }
+
+        let todayStart = Calendar.current.startOfDay(for: .now)
+        let tomorrowStart = Calendar.current.date(byAdding: .day, value: 1, to: todayStart) ?? .now
+        if dueFilter != .all {
+            result = result.filter { task in
+                switch dueFilter {
+                case .all: return true
+                case .overdue: return task.dueDate.map { $0 < todayStart } ?? false
+                case .dueToday: return task.dueDate.map { $0 >= todayStart && $0 < tomorrowStart } ?? false
+                case .upcoming: return task.dueDate.map { $0 >= tomorrowStart } ?? false
+                case .noDueDate: return task.dueDate == nil
+                }
+            }
+        }
+
+        return result
+    }
+
     private var expandedProject: Project? {
         guard let expandedProjectID else { return nil }
         return projects.first(where: { $0.id == expandedProjectID })
@@ -239,6 +319,31 @@ struct BentoWorkspaceView: View {
                     } else if activeTab == .calendar {
                         CalendarTimelineView(selectedTask: $selectedTask)
                             .transition(.opacity)
+                    } else if currentDisplayMode == .kanban {
+                        KanbanBoardView(
+                            tasks: scopedTasksForBoardOrQueue(
+                                project: expandedProject,
+                                unassignedOnly: showingUnassignedExpanded
+                            ),
+                            showProjectBadge: expandedProject == nil && !showingUnassignedExpanded,
+                            defaultProject: expandedProject,
+                            markTodayOnAdd: activeTab == .focusToday,
+                            selectedTask: $selectedTask
+                        )
+                        .transition(.opacity)
+                    } else if currentDisplayMode == .queue {
+                        FocusQueueView(
+                            tasks: scopedTasksForBoardOrQueue(
+                                project: expandedProject,
+                                unassignedOnly: showingUnassignedExpanded
+                            ),
+                            showProjectBadge: expandedProject == nil && !showingUnassignedExpanded,
+                            emptyTitle: activeTab == .focusToday ? "Nothing queued for Today" : "No tasks in queue",
+                            emptySubtitle: "Add a task or star existing ones to focus on them next.",
+                            onNewTask: { onNewTask(expandedProject) },
+                            selectedTask: $selectedTask
+                        )
+                        .transition(.opacity)
                     } else if let project = expandedProject {
                         expandedProjectDetail(project: project, tasks: tasks(for: project))
                             .transition(.opacity.combined(with: .scale(scale: 0.985)))
@@ -251,6 +356,7 @@ struct BentoWorkspaceView: View {
                     }
                 }
                 .animation(.snappy(duration: 0.22), value: activeTab)
+                .animation(.snappy(duration: 0.22), value: currentDisplayMode)
                 .animation(.snappy(duration: 0.22), value: expandedProjectID)
                 .animation(.snappy(duration: 0.22), value: showingUnassignedExpanded)
             }
@@ -438,6 +544,31 @@ struct BentoWorkspaceView: View {
             .padding(3)
             .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
             .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+
+            if activeTab == .focusToday || activeTab == .allProjects {
+                HStack(spacing: 2) {
+                    ForEach(WorkspaceDisplayMode.allCases) { mode in
+                        let isSelected = currentDisplayMode == mode
+                        Button {
+                            withAnimation(.snappy(duration: 0.18)) {
+                                setCurrentDisplayMode(mode)
+                            }
+                        } label: {
+                            Image(systemName: mode.symbolName)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(isSelected ? themeManager.accentForeground(for: colorScheme) : .secondary)
+                                .frame(width: 26, height: 24)
+                                .background(Capsule().fill(isSelected ? themeManager.accentFill(for: colorScheme) : Color.clear))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .help(mode.rawValue)
+                    }
+                }
+                .padding(3)
+                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            }
 
             Spacer(minLength: 8)
 

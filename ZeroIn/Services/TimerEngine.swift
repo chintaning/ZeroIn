@@ -265,7 +265,7 @@ final class TimerEngine {
             return
         }
 
-        if task.isCompleted || task.status != .inProgress {
+        if task.isCompleted || (task.customStatusID == nil && task.status != .inProgress) {
             task.status = .inProgress
         }
 
@@ -399,6 +399,30 @@ final class TimerEngine {
         if status == .done {
             task.completedAt = now
         }
+
+        if let targetIndex {
+            var ordered = columnTasks.filter { $0.id != task.id }
+            let clamped = max(0, min(targetIndex, ordered.count))
+            ordered.insert(task, at: clamped)
+            for (index, item) in ordered.enumerated() {
+                item.sortOrder = index
+            }
+        } else if !columnTasks.isEmpty {
+            let maxOrder = columnTasks.filter { $0.id != task.id }.map(\.sortOrder).max() ?? -1
+            task.sortOrder = maxOrder + 1
+        }
+
+        saveContext()
+    }
+
+    func moveTask(_ task: TaskItem, to boardStatus: BoardStatus, insertAt targetIndex: Int? = nil, within columnTasks: [TaskItem] = []) {
+        if let builtIn = boardStatus.builtInStatus {
+            moveTask(task, to: builtIn, insertAt: targetIndex, within: columnTasks)
+            return
+        }
+
+        task.status = .inProgress
+        task.customStatusID = boardStatus.id
 
         if let targetIndex {
             var ordered = columnTasks.filter { $0.id != task.id }

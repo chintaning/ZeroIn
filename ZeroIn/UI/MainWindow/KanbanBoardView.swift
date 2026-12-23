@@ -2,6 +2,8 @@ import SwiftUI
 
 struct KanbanBoardView: View {
     @Environment(TimerEngine.self) private var timerEngine
+    @Environment(ThemeManager.self) private var themeManager
+    @Environment(\.colorScheme) private var colorScheme
 
     let tasks: [TaskItem]
     let showProjectBadge: Bool
@@ -9,12 +11,17 @@ struct KanbanBoardView: View {
     let markTodayOnAdd: Bool
     @Binding var selectedTask: TaskItem?
 
+    @State private var statusStore = BoardStatusStore.shared
+    @State private var isShowingStatusCustomizer = false
+
     var body: some View {
         GeometryReader { geometry in
+            let statuses = statusStore.orderedStatuses
             let horizontalPadding: CGFloat = 18
-            let columnSpacing: CGFloat = 16
+            let columnSpacing: CGFloat = 14
             let availableWidth = max(780, geometry.size.width - horizontalPadding * 2)
-            let columnWidth = max(255, (availableWidth - columnSpacing * 2) / 3)
+            let visibleColumns = max(3, min(statuses.count, 4))
+            let columnWidth = max(255, (availableWidth - columnSpacing * CGFloat(visibleColumns - 1)) / CGFloat(visibleColumns))
 
             ZStack {
                 Color.clear
@@ -25,18 +32,23 @@ struct KanbanBoardView: View {
 
                 ScrollView(.horizontal, showsIndicators: true) {
                     HStack(alignment: .top, spacing: columnSpacing) {
-                        ForEach(TaskStatus.allCases) { status in
+                        ForEach(statuses) { status in
                             KanbanColumnView(
                                 status: status,
+                                allStatuses: statuses,
                                 tasks: tasksForStatus(status),
                                 allScopedTasks: tasks,
                                 showProjectBadge: showProjectBadge,
                                 defaultProject: defaultProject,
                                 markTodayOnAdd: markTodayOnAdd,
-                                selectedTask: $selectedTask
+                                selectedTask: $selectedTask,
+                                statusStore: statusStore,
+                                onOpenCustomizer: { isShowingStatusCustomizer = true }
                             )
                             .frame(width: columnWidth)
                         }
+
+                        addStatusColumnButton
                     }
                     .padding(.horizontal, horizontalPadding)
                     .padding(.vertical, 16)
@@ -51,13 +63,45 @@ struct KanbanBoardView: View {
             }
             return .ignored
         }
+        .sheet(isPresented: $isShowingStatusCustomizer) {
+            KanbanStatusCustomizerSheet(statusStore: statusStore, allTasks: tasks)
+        }
     }
 
-    private func tasksForStatus(_ status: TaskStatus) -> [TaskItem] {
+    private var addStatusColumnButton: some View {
+        Button {
+            isShowingStatusCustomizer = true
+        } label: {
+            VStack(spacing: 8) {
+                Image(systemName: "plus.circle")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Text("Customize\nStatuses")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(width: 112, height: 118)
+            .background(
+                RoundedRectangle(cornerRadius: ZeroInUI.columnCornerRadius, style: .continuous)
+                    .fill(ZeroInUI.bentoSurface(for: colorScheme).opacity(0.55))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: ZeroInUI.columnCornerRadius, style: .continuous)
+                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
+                    .foregroundStyle(ZeroInUI.hairlineBorder)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.columnCornerRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help("Add, rename, or reorder Kanban statuses")
+    }
+
+    private func tasksForStatus(_ status: BoardStatus) -> [TaskItem] {
         tasks
-            .filter { $0.status == status }
+            .filter { statusStore.matches($0, status: status) }
             .sorted { lhs, rhs in
-                if status == .done {
+                if status.isDone {
                     return (lhs.completedAt ?? lhs.createdAt) > (rhs.completedAt ?? rhs.createdAt)
                 }
                 let lRunning = timerEngine.isRunning(lhs)
@@ -73,13 +117,16 @@ private struct KanbanColumnView: View {
     @Environment(TimerEngine.self) private var timerEngine
     @Environment(\.colorScheme) private var colorScheme
 
-    let status: TaskStatus
+    let status: BoardStatus
+    let allStatuses: [BoardStatus]
     let tasks: [TaskItem]
     let allScopedTasks: [TaskItem]
     let showProjectBadge: Bool
     let defaultProject: Project?
     let markTodayOnAdd: Bool
     @Binding var selectedTask: TaskItem?
+    let statusStore: BoardStatusStore
+    let onOpenCustomizer: () -> Void
 
     @State private var isDropTargeted = false
     @State private var isAddingInline = false
@@ -87,7 +134,10 @@ private struct KanbanColumnView: View {
     @FocusState private var isInlineFieldFocused: Bool
 
     private var columnAccent: Color {
-        ZeroInUI.columnAccent(for: status)
+        if let builtIn = status.builtInStatus {
+            return ZeroInUI.columnAccent(for: builtIn)
+        }
+        return Color.primary.opacity(0.75)
     }
 
     private var columnTotalTime: TimeInterval {
@@ -99,10 +149,9 @@ private struct KanbanColumnView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Subtle top accent bar
             Capsule()
-                .fill(columnAccent.gradient)
-                .frame(height: 3)
+                .fill(columnAccent)
+                .frame(height: 2.5)
                 .padding(.horizontal, 4)
 
             columnHeader
@@ -185,27 +234,25 @@ private struct KanbanColumnView: View {
     }
 
     private var columnHeader: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 7) {
             Image(systemName: status.symbolName)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(columnAccent)
 
             Text(status.title)
                 .font(.system(.subheadline, design: .rounded).weight(.bold))
+                .lineLimit(1)
 
             Text("\(tasks.count)")
                 .font(.caption2.monospacedDigit().weight(.semibold))
                 .contentTransition(.numericText())
-                .foregroundStyle(columnAccent)
-                .padding(.horizontal, 7)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6.5)
                 .padding(.vertical, 2)
-                .background(
-                    Capsule()
-                        .fill(columnAccent.opacity(0.14))
-                )
+                .background(Capsule().fill(Color.primary.opacity(0.08)))
                 .animation(.snappy(duration: 0.18), value: tasks.count)
 
-            Spacer()
+            Spacer(minLength: 4)
 
             if columnTotalTime > 0 {
                 Text(TimeFormatting.formatCompact(columnTotalTime))
@@ -213,7 +260,7 @@ private struct KanbanColumnView: View {
                     .foregroundStyle(.secondary)
             }
 
-            if status != .done {
+            if !status.isDone {
                 Button {
                     withAnimation(.snappy(duration: 0.2)) {
                         isAddingInline.toggle()
@@ -230,6 +277,49 @@ private struct KanbanColumnView: View {
                 .buttonStyle(.plain)
                 .help("Add task to \(status.title)")
             }
+
+            Menu {
+                Button {
+                    onOpenCustomizer()
+                } label: {
+                    Label("Customize Statuses...", systemImage: "slider.horizontal.3")
+                }
+
+                Divider()
+
+                Button {
+                    statusStore.moveStatus(id: status.id, direction: -1)
+                } label: {
+                    Label("Move Column Left", systemImage: "arrow.left")
+                }
+                .disabled(allStatuses.first?.id == status.id)
+
+                Button {
+                    statusStore.moveStatus(id: status.id, direction: 1)
+                } label: {
+                    Label("Move Column Right", systemImage: "arrow.right")
+                }
+                .disabled(allStatuses.last?.id == status.id)
+
+                if !status.isBuiltIn {
+                    Divider()
+                    Button(role: .destructive) {
+                        statusStore.deleteStatus(id: status.id, migratingTasksIn: allScopedTasks)
+                        timerEngine.saveContext()
+                    } label: {
+                        Label("Delete Status", systemImage: "trash")
+                    }
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(Color.primary.opacity(0.04)))
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
         }
         .padding(.horizontal, 4)
     }
@@ -274,7 +364,7 @@ private struct KanbanColumnView: View {
 
     private var emptyColumnPlaceholder: some View {
         VStack(spacing: 6) {
-            Image(systemName: status == .done ? "checkmark.seal" : "tray")
+            Image(systemName: status.isDone ? "checkmark.seal" : "tray")
                 .font(.title3)
                 .foregroundStyle(.tertiary)
             Text(emptyMessage)
@@ -293,22 +383,26 @@ private struct KanbanColumnView: View {
     }
 
     private var emptyMessage: String {
-        switch status {
-        case .todo: return "Drop tasks here or click + to add"
-        case .inProgress: return "Press Play or drag a card here"
-        case .done: return "Completed cards appear here"
-        }
+        if status.isDone { return "Completed cards appear here" }
+        if status.builtInStatus == .todo { return "Drop tasks here or click + to add" }
+        if status.builtInStatus == .inProgress { return "Press Play or drag a card here" }
+        return "Drop tasks here or click + to add"
     }
 
     private func submitInlineTask() {
+        let initialBuiltIn = status.builtInStatus ?? .inProgress
         let created = timerEngine.createTask(
             rawInput: inlineTitle,
             defaultProject: defaultProject,
             markToday: markTodayOnAdd,
-            status: status,
+            status: initialBuiltIn,
             startImmediately: false
         )
         if let created {
+            if !status.isBuiltIn {
+                created.customStatusID = status.id
+                timerEngine.saveContext()
+            }
             inlineTitle = ""
             isAddingInline = false
             selectedTask = created
@@ -323,7 +417,7 @@ private struct KanbanColumnView: View {
                       let task = allScopedTasks.first(where: { $0.id == uuid }) else {
                     continue
                 }
-                if targetIndex != nil || task.status != status {
+                if targetIndex != nil || !statusStore.matches(task, status: status) {
                     timerEngine.moveTask(task, to: status, insertAt: targetIndex, within: tasks)
                 }
                 movedAny = true
@@ -344,8 +438,8 @@ private struct KanbanColumnView: View {
         }
 
         Menu("Move to") {
-            ForEach(TaskStatus.allCases) { target in
-                if target != task.status {
+            ForEach(allStatuses) { target in
+                if !statusStore.matches(task, status: target) {
                     Button {
                         withAnimation(.snappy(duration: 0.22)) {
                             timerEngine.moveTask(task, to: target)
@@ -396,8 +490,8 @@ private struct KanbanDragPreview: View {
     var body: some View {
         HStack(spacing: 8) {
             Circle()
-                .fill(Color(hex: task.project?.colorHex ?? ProjectPalette.defaultHex))
-                .frame(width: 8, height: 8)
+                .fill(Color.primary.opacity(0.65))
+                .frame(width: 7, height: 7)
             Text(task.title)
                 .font(.callout.weight(.semibold))
                 .lineLimit(1)
@@ -418,6 +512,7 @@ private struct KanbanDragPreview: View {
 
 private struct KanbanCardView: View {
     @Environment(TimerEngine.self) private var timerEngine
+    @Environment(ThemeManager.self) private var themeManager
     @Environment(\.colorScheme) private var colorScheme
 
     let task: TaskItem
@@ -440,144 +535,144 @@ private struct KanbanCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-                if (showProjectBadge && task.project != nil) || task.priority != .none {
-                    HStack(spacing: 6) {
-                        if showProjectBadge, let project = task.project {
-                            ProjectBadge(project: project)
-                        }
-
-                        if let symbol = task.priority.symbolName {
-                            HStack(spacing: 3) {
-                                Image(systemName: symbol)
-                                    .font(.system(size: 9, weight: .bold))
-                                Text(task.priority.label)
-                                    .font(.caption2.weight(.semibold))
-                            }
-                            .foregroundStyle(task.priority.tintColor)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(task.priority.tintColor.opacity(0.14)))
-                        }
-
-                        Spacer(minLength: 0)
-                    }
-                }
-
-                HStack(alignment: .top, spacing: 8) {
-                    Button {
-                        withAnimation(.snappy(duration: 0.2)) {
-                            timerEngine.toggleCompletion(for: task)
-                        }
-                    } label: {
-                        Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: 16))
-                            .contentTransition(.symbolEffect(.replace))
-                            .foregroundStyle(task.isCompleted ? Color.primary : .secondary)
-                            .padding(.top, 1)
-                    }
-                    .buttonStyle(.plain)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(task.title)
-                            .font(.system(.callout, design: .rounded).weight(.semibold))
-                            .strikethrough(task.isCompleted)
-                            .foregroundStyle(task.isCompleted ? .secondary : .primary)
-                            .lineLimit(3)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        let notesPreview = task.notes.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !notesPreview.isEmpty {
-                            Text(notesPreview)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
-                        }
-                    }
-                }
-
+            if (showProjectBadge && task.project != nil) || task.priority != .none {
                 HStack(spacing: 6) {
-                    if trackedTime > 0 || isRunning {
-                        HStack(spacing: 4) {
-                            Image(systemName: isRunning ? "waveform" : "clock")
-                                .font(.system(size: 10))
-                                .contentTransition(.symbolEffect(.replace))
-                            Text(isRunning ? TimeFormatting.formatClock(trackedTime) : TimeFormatting.formatCompact(trackedTime))
-                                .font(.caption.monospacedDigit().weight(isRunning ? .semibold : .medium))
-                                .contentTransition(.numericText())
-                                .lineLimit(1)
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                        .foregroundStyle(isRunning ? accentColor : .secondary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(
-                            Capsule()
-                                .fill(isRunning ? accentColor.opacity(0.16) : Color.primary.opacity(0.06))
-                        )
+                    if showProjectBadge, let project = task.project {
+                        ProjectBadge(project: project)
                     }
 
-                    if task.isToday {
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.primary)
-                    }
-
-                    if let dueDate = task.dueDate {
+                    if let symbol = task.priority.symbolName {
                         HStack(spacing: 3) {
-                            Image(systemName: "calendar")
-                                .font(.system(size: 9))
-                            Text(dueDate.formatted(.dateTime.month(.abbreviated).day()))
-                                .font(.caption2)
-                                .lineLimit(1)
+                            Image(systemName: symbol)
+                                .font(.system(size: 9, weight: .bold))
+                            Text(task.priority.label)
+                                .font(.caption2.weight(.semibold))
                         }
-                        .fixedSize(horizontal: true, vertical: false)
-                        .foregroundStyle(dueDate < Calendar.current.startOfDay(for: .now) && !task.isCompleted ? .red : .secondary)
+                        .foregroundStyle(task.priority.tintColor)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(task.priority.tintColor.opacity(0.14)))
                     }
 
-                    Spacer(minLength: 4)
-
-                    Button {
-                        withAnimation(.snappy(duration: 0.2)) {
-                            timerEngine.toggle(task: task)
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: isRunning ? "pause.fill" : "play.fill")
-                                .font(.system(size: 10, weight: .bold))
-                                .contentTransition(.symbolEffect(.replace))
-                            if isRunning {
-                                Text("Pause")
-                                    .font(.caption2.weight(.semibold))
-                                    .lineLimit(1)
-                                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
-                            }
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                        .foregroundStyle(isRunning ? .white : (isHovered ? .white : .secondary))
-                        .padding(.horizontal, isRunning ? 9 : 8)
-                        .padding(.vertical, 5)
-                        .background(
-                            Capsule()
-                                .fill(isRunning ? accentColor : (isHovered ? accentColor : Color.primary.opacity(0.07)))
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .help(isRunning ? "Pause timer" : "Start timer")
+                    Spacer(minLength: 0)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .padding(.leading, 3.5)
+
+            HStack(alignment: .top, spacing: 8) {
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) {
+                        timerEngine.toggleCompletion(for: task)
+                    }
+                } label: {
+                    Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 16))
+                        .contentTransition(.symbolEffect(.replace))
+                        .foregroundStyle(task.isCompleted ? Color.primary : .secondary)
+                        .padding(.top, 1)
+                }
+                .buttonStyle(.plain)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(task.title)
+                        .font(.system(.callout, design: .rounded).weight(.semibold))
+                        .strikethrough(task.isCompleted)
+                        .foregroundStyle(task.isCompleted ? .secondary : .primary)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    let notesPreview = task.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !notesPreview.isEmpty {
+                        Text(notesPreview)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                }
+            }
+
+            HStack(spacing: 6) {
+                if trackedTime > 0 || isRunning {
+                    HStack(spacing: 4) {
+                        Image(systemName: isRunning ? "waveform" : "clock")
+                            .font(.system(size: 10))
+                            .contentTransition(.symbolEffect(.replace))
+                        Text(isRunning ? TimeFormatting.formatClock(trackedTime) : TimeFormatting.formatCompact(trackedTime))
+                            .font(.caption.monospacedDigit().weight(isRunning ? .semibold : .medium))
+                            .contentTransition(.numericText())
+                            .lineLimit(1)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(isRunning ? .primary : .secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(
+                        Capsule()
+                            .fill(isRunning ? Color.primary.opacity(0.14) : Color.primary.opacity(0.06))
+                    )
+                }
+
+                if task.isToday {
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.primary)
+                }
+
+                if let dueDate = task.dueDate {
+                    HStack(spacing: 3) {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 9))
+                        Text(dueDate.formatted(.dateTime.month(.abbreviated).day()))
+                            .font(.caption2)
+                            .lineLimit(1)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(dueDate < Calendar.current.startOfDay(for: .now) && !task.isCompleted ? .red : .secondary)
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) {
+                        timerEngine.toggle(task: task)
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: isRunning ? "pause.fill" : "play.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .contentTransition(.symbolEffect(.replace))
+                        if isRunning {
+                            Text("Pause")
+                                .font(.caption2.weight(.semibold))
+                                .lineLimit(1)
+                                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                        }
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(isRunning || isHovered ? themeManager.accentForeground(for: colorScheme) : .secondary)
+                    .padding(.horizontal, isRunning ? 9 : 8)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule()
+                            .fill(isRunning || isHovered ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.07))
+                    )
+                }
+                .buttonStyle(.plain)
+                .help(isRunning ? "Pause timer" : "Start timer")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .padding(.leading, 3.5)
         .background(
             ZStack {
                 RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                    .fill(accentColor)
+                    .fill(accentColor.opacity(isRunning ? 0.95 : 0.45))
 
                 RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                     .fill(ZeroInUI.cardSurface(for: colorScheme))
                     .overlay(
                         RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                            .fill(isRunning ? accentColor.opacity(0.14) : Color.clear)
+                            .fill(isRunning ? Color.primary.opacity(0.08) : Color.clear)
                     )
                     .padding(.leading, 3.5)
             }
@@ -587,14 +682,14 @@ private struct KanbanCardView: View {
             RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                 .strokeBorder(
                     isSelected
-                        ? accentColor.opacity(0.90)
-                        : (isRunning ? accentColor.opacity(0.55) : (isHovered ? Color.primary.opacity(0.22) : ZeroInUI.hairlineBorder)),
-                    lineWidth: isSelected ? 1.75 : 1
+                        ? Color.primary.opacity(0.85)
+                        : (isRunning ? Color.primary.opacity(0.45) : (isHovered ? Color.primary.opacity(0.22) : ZeroInUI.hairlineBorder)),
+                    lineWidth: isSelected ? 1.5 : 1
                 )
         )
         .scaleEffect(isHovered && !isSelected ? 1.008 : 1.0)
         .shadow(
-            color: isRunning ? accentColor.opacity(0.16) : .black.opacity(isHovered || isSelected ? 0.10 : 0.04),
+            color: .black.opacity(isHovered || isSelected ? 0.10 : 0.04),
             radius: isHovered || isRunning ? 6 : 2,
             y: 2
         )
@@ -605,6 +700,191 @@ private struct KanbanCardView: View {
             withAnimation(.easeInOut(duration: 0.12)) {
                 isHovered = hovering
             }
+        }
+    }
+}
+
+struct KanbanStatusCustomizerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(TimerEngine.self) private var timerEngine
+    @Environment(ThemeManager.self) private var themeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    let statusStore: BoardStatusStore
+    let allTasks: [TaskItem]
+
+    @State private var newStatusTitle = ""
+    @State private var newStatusSymbol = "clock.circle.fill"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Customize Statuses")
+                        .font(.system(.headline, design: .rounded).weight(.bold))
+                    Text("Add, rename, reorder, or customize board columns and task statuses.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Done") {
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+            }
+
+            // Add new status row
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach(BoardStatus.symbolOptions, id: \.self) { symbol in
+                        Button {
+                            newStatusSymbol = symbol
+                        } label: {
+                            Label(symbol, systemImage: symbol)
+                        }
+                    }
+                } label: {
+                    Image(systemName: newStatusSymbol)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 30, height: 28)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+
+                TextField("New status name (e.g. In Review, Blocked)...", text: $newStatusTitle)
+                    .textFieldStyle(.plain)
+                    .font(.callout)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                    .onSubmit(addNewStatus)
+
+                Button {
+                    addNewStatus()
+                } label: {
+                    Text("Add")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6.5)
+                        .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+                }
+                .buttonStyle(.plain)
+                .disabled(newStatusTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+
+            ScrollView {
+                VStack(spacing: 6) {
+                    let ordered = statusStore.orderedStatuses
+                    ForEach(ordered) { item in
+                        HStack(spacing: 8) {
+                            Menu {
+                                ForEach(BoardStatus.symbolOptions, id: \.self) { symbol in
+                                    Button {
+                                        statusStore.updateStatus(id: item.id, symbolName: symbol)
+                                    } label: {
+                                        Label(symbol, systemImage: symbol)
+                                    }
+                                }
+                            } label: {
+                                Image(systemName: item.symbolName)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                    .frame(width: 26, height: 26)
+                                    .background(Circle().fill(Color.primary.opacity(0.06)))
+                            }
+                            .menuStyle(.button)
+                            .buttonStyle(.plain)
+                            .menuIndicator(.hidden)
+
+                            TextField(
+                                "Status name",
+                                text: Binding(
+                                    get: { item.title },
+                                    set: { statusStore.updateStatus(id: item.id, title: $0) }
+                                )
+                            )
+                            .textFieldStyle(.plain)
+                            .font(.callout.weight(.medium))
+
+                            if item.isBuiltIn {
+                                Text("Default")
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(.tertiary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(Color.primary.opacity(0.05)))
+                            }
+
+                            Button {
+                                statusStore.moveStatus(id: item.id, direction: -1)
+                            } label: {
+                                Image(systemName: "chevron.up")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 22, height: 22)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(ordered.first?.id == item.id)
+
+                            Button {
+                                statusStore.moveStatus(id: item.id, direction: 1)
+                            } label: {
+                                Image(systemName: "chevron.down")
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 22, height: 22)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(ordered.last?.id == item.id)
+
+                            if !item.isBuiltIn {
+                                Button(role: .destructive) {
+                                    statusStore.deleteStatus(id: item.id, migratingTasksIn: allTasks)
+                                    timerEngine.saveContext()
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.caption)
+                                        .foregroundStyle(.red.opacity(0.85))
+                                        .frame(width: 22, height: 22)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                    }
+                }
+            }
+            .frame(maxHeight: 260)
+
+            HStack {
+                Button("Reset to Defaults") {
+                    statusStore.resetToDefaults(migratingTasksIn: allTasks)
+                    timerEngine.saveContext()
+                }
+                .buttonStyle(.plain)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                Spacer()
+            }
+        }
+        .padding(18)
+        .frame(width: 440)
+        .background(ZeroInUI.canvasBackground(for: colorScheme))
+    }
+
+    private func addNewStatus() {
+        if statusStore.addStatus(title: newStatusTitle, symbolName: newStatusSymbol) != nil {
+            newStatusTitle = ""
         }
     }
 }

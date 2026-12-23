@@ -18,6 +18,8 @@ struct TaskDetailView: View {
     @State private var isAddingSession = false
     @State private var showDeleteConfirmation = false
     @State private var newSubtaskTitle = ""
+    @State private var statusStore = BoardStatusStore.shared
+    @State private var isShowingStatusCustomizer = false
 
     private var isRunning: Bool {
         timerEngine.isRunning(task)
@@ -127,6 +129,9 @@ struct TaskDetailView: View {
         }
         .sheet(isPresented: $isAddingSession) {
             SessionEditorSheet(task: task)
+        }
+        .sheet(isPresented: $isShowingStatusCustomizer) {
+            KanbanStatusCustomizerSheet(statusStore: statusStore, allTasks: [task])
         }
         .confirmationDialog(
             "Delete \"\(task.title)\"?",
@@ -238,16 +243,25 @@ struct TaskDetailView: View {
                 Text("Status")
                     .foregroundStyle(.secondary)
                 Spacer()
+                let currentStatus = statusStore.resolve(for: task)
                 Menu {
-                    ForEach(TaskStatus.allCases) { status in
+                    ForEach(statusStore.orderedStatuses) { status in
                         Button {
                             timerEngine.moveTask(task, to: status)
                         } label: {
-                            Label(status.title, systemImage: task.status == status ? "checkmark" : status.symbolName)
+                            Label(status.title, systemImage: currentStatus.id == status.id ? "checkmark" : status.symbolName)
                         }
                     }
+
+                    Divider()
+
+                    Button {
+                        isShowingStatusCustomizer = true
+                    } label: {
+                        Label("Customize Statuses...", systemImage: "slider.horizontal.3")
+                    }
                 } label: {
-                    inspectorMenuPill(task.status.title, symbol: task.status.symbolName)
+                    inspectorMenuPill(currentStatus.title, symbol: currentStatus.symbolName)
                 }
                 .menuStyle(.button)
                 .buttonStyle(.plain)
