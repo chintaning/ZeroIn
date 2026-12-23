@@ -695,20 +695,13 @@ private struct KanbanCardView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .padding(.leading, 3.5)
         .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                    .fill(accentColor.opacity(isRunning ? 0.95 : 0.45))
-
-                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                    .fill(ZeroInUI.cardSurface(for: colorScheme))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                            .fill(isRunning ? Color.primary.opacity(0.08) : Color.clear)
-                    )
-                    .padding(.leading, 3.5)
-            }
+            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                .fill(ZeroInUI.cardSurface(for: colorScheme))
+                .overlay(
+                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                        .fill(isRunning ? Color.primary.opacity(0.08) : Color.clear)
+                )
         )
         .clipShape(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous))
         .overlay(
