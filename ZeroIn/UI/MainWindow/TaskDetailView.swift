@@ -247,11 +247,15 @@ struct TaskDetailView: View {
                         }
                     }
                 } label: {
-                    inspectorMenuPill(task.status.title)
+                    inspectorMenuPill(task.status.title, symbol: task.status.symbolName)
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
                 .fixedSize()
             }
+
+            Divider().opacity(0.3)
 
             HStack {
                 Text("Project")
@@ -276,11 +280,15 @@ struct TaskDetailView: View {
                         }
                     }
                 } label: {
-                    inspectorMenuPill(task.project?.name ?? "Unassigned")
+                    inspectorMenuPill(task.project?.name ?? "Unassigned", symbol: task.project?.iconName ?? "tray")
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
                 .fixedSize()
             }
+
+            Divider().opacity(0.3)
 
             HStack {
                 Text("Priority")
@@ -296,19 +304,35 @@ struct TaskDetailView: View {
                         }
                     }
                 } label: {
-                    inspectorMenuPill(task.priority.label)
+                    inspectorMenuPill(task.priority.label, symbol: task.priority.symbolName, symbolTint: task.priority.tintColor)
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
                 .fixedSize()
             }
 
-            Toggle("Focus Today", isOn: $task.isToday)
-                .onChange(of: task.isToday) { _, _ in
-                    timerEngine.saveContext()
-                }
+            Divider().opacity(0.3)
 
             HStack {
-                Toggle("Due Date", isOn: hasDueDateBinding)
+                Text("Focus Today")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Toggle("", isOn: $task.isToday)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .tint(Color.primary.opacity(0.45))
+                    .onChange(of: task.isToday) { _, _ in
+                        timerEngine.saveContext()
+                    }
+            }
+
+            Divider().opacity(0.3)
+
+            HStack(spacing: 8) {
+                Text("Due Date")
+                    .foregroundStyle(.secondary)
                 Spacer()
                 if task.dueDate != nil {
                     DatePicker(
@@ -317,7 +341,13 @@ struct TaskDetailView: View {
                         displayedComponents: [.date]
                     )
                     .labelsHidden()
+                    .controlSize(.small)
                 }
+                Toggle("", isOn: hasDueDateBinding)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .tint(Color.primary.opacity(0.45))
             }
         }
     }
@@ -531,19 +561,25 @@ struct TaskDetailView: View {
         }
     }
 
-    private func inspectorMenuPill(_ title: String) -> some View {
+    private func inspectorMenuPill(_ title: String, symbol: String? = nil, symbolTint: Color = .secondary) -> some View {
         HStack(spacing: 6) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(symbolTint)
+            }
             Text(title)
-                .font(.callout.weight(.medium))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(.primary)
             Image(systemName: "chevron.up.chevron.down")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 8.5, weight: .semibold))
+                .foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 11)
-        .padding(.vertical, 5)
-        .background(Capsule().fill(Color.primary.opacity(0.07)))
+        .padding(.vertical, 5.5)
+        .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
         .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .contentShape(Capsule())
     }
 
     private var statusBinding: Binding<TaskStatus> {
