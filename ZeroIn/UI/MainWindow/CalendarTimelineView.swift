@@ -222,30 +222,39 @@ struct CalendarTimelineView: View {
                     }
                 } label: {
                     Image(systemName: "sidebar.left")
-                        .font(.caption.weight(.bold))
+                        .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(showTaskSidebar ? themeManager.accentForeground(for: colorScheme) : .secondary)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(showTaskSidebar ? themeManager.accentFill(for: colorScheme) : ZeroInUI.cardSurface(for: colorScheme)))
-                        .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
-                        .contentShape(Circle())
+                        .frame(width: 30, height: 28)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(showTaskSidebar ? themeManager.accentFill(for: colorScheme) : ZeroInUI.cardSurface(for: colorScheme))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .help(showTaskSidebar ? "Hide Tasks Sidebar" : "Show Tasks Sidebar")
             }
 
-            HStack(spacing: 6) {
+            // Unified < | Today | > Segmented Navigation Pill
+            HStack(spacing: 0) {
                 Button {
                     shiftPeriod(by: -1)
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.caption.weight(.bold))
+                        .font(.system(size: 10.5, weight: .bold))
                         .foregroundStyle(.secondary)
                         .frame(width: 28, height: 28)
-                        .background(Circle().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                        .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
-                        .contentShape(Circle())
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+
+                Rectangle()
+                    .fill(ZeroInUI.hairlineBorder)
+                    .frame(width: 1, height: 14)
 
                 Button {
                     withAnimation(.snappy(duration: 0.2)) {
@@ -255,30 +264,33 @@ struct CalendarTimelineView: View {
                     Text("Today")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.primary)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
-                        .contentShape(Capsule())
+                        .padding(.horizontal, 12)
+                        .frame(height: 28)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+
+                Rectangle()
+                    .fill(ZeroInUI.hairlineBorder)
+                    .frame(width: 1, height: 14)
 
                 Button {
                     shiftPeriod(by: 1)
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.bold))
+                        .font(.system(size: 10.5, weight: .bold))
                         .foregroundStyle(.secondary)
                         .frame(width: 28, height: 28)
-                        .background(Circle().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                        .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
-                        .contentShape(Circle())
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
+            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
 
             Text(periodTitle)
                 .font(.system(.headline, design: .rounded).weight(.bold))
+                .tracking(-0.2)
 
             if periodTrackedDuration > 0 {
                 Text(TimeFormatting.formatCompact(periodTrackedDuration))
@@ -956,15 +968,28 @@ struct CalendarTimelineView: View {
     }
 
     private var calendarTaskSidebar: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("TASKS")
-                    .font(.caption2.weight(.bold))
-                    .tracking(0.8)
+        let items = sidebarFilteredTasks
+        return VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text("TASKS")
+                        .font(.caption2.weight(.bold))
+                        .tracking(0.9)
+                        .foregroundStyle(.secondary)
+
+                    Text("\(items.count)")
+                        .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(Color.primary.opacity(0.08)))
+
+                    Spacer()
+                }
+
+                Label("Drag onto timeline · 30m", systemImage: "hand.draw")
+                    .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(.tertiary)
-                Text("Drag onto timeline to log 30m")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 12)
             .padding(.top, 12)
@@ -976,31 +1001,55 @@ struct CalendarTimelineView: View {
                 TextField("Filter tasks...", text: $sidebarSearch)
                     .textFieldStyle(.plain)
                     .font(.caption)
+                if !sidebarSearch.isEmpty {
+                    Button {
+                        sidebarSearch = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .padding(.horizontal, 9)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            .padding(.vertical, 6.5)
+            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
             .padding(.horizontal, 12)
 
             ScrollView {
                 LazyVStack(spacing: 6) {
-                    ForEach(sidebarFilteredTasks) { task in
+                    ForEach(items) { task in
                         let isRunning = timerEngine.isRunning(task)
-                        HStack(spacing: 7) {
+                        HStack(spacing: 8) {
                             Image(systemName: task.project?.iconName ?? "circle")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(isRunning ? .primary : .secondary)
+                                .frame(width: 16)
 
-                            VStack(alignment: .leading, spacing: 1) {
+                            VStack(alignment: .leading, spacing: 2) {
                                 Text(task.title)
-                                    .font(.caption.weight(.medium))
+                                    .font(.caption.weight(isRunning ? .semibold : .medium))
                                     .lineLimit(1)
-                                if let project = task.project {
-                                    Text(project.name)
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(.tertiary)
-                                        .lineLimit(1)
+
+                                HStack(spacing: 5) {
+                                    if let project = task.project {
+                                        Text(project.name)
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(.tertiary)
+                                            .lineLimit(1)
+                                    }
+                                    if let symbol = task.priority.symbolName {
+                                        Image(systemName: symbol)
+                                            .font(.system(size: 7.5, weight: .bold))
+                                            .foregroundStyle(task.priority.tintColor)
+                                    }
+                                    if task.isToday {
+                                        Image(systemName: "star.fill")
+                                            .font(.system(size: 7.5))
+                                            .foregroundStyle(.primary)
+                                    }
                                 }
                             }
 
@@ -1009,20 +1058,24 @@ struct CalendarTimelineView: View {
                             if isRunning {
                                 Circle()
                                     .fill(Color.primary)
-                                    .frame(width: 5, height: 5)
+                                    .frame(width: 5.5, height: 5.5)
+                            } else {
+                                Image(systemName: "line.3.horizontal")
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(.quaternary)
                             }
                         }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 7)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
                         .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(ZeroInUI.cardSurface(for: colorScheme))
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(isRunning ? Color.primary.opacity(0.08) : ZeroInUI.cardSurface(for: colorScheme))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(selectedTask?.id == task.id ? Color.primary.opacity(0.65) : ZeroInUI.hairlineBorder, lineWidth: 1)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(selectedTask?.id == task.id ? Color.primary.opacity(0.70) : (isRunning ? Color.primary.opacity(0.35) : ZeroInUI.hairlineBorder), lineWidth: 1)
                         )
-                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .onTapGesture {
                             selectedTask = task
                         }
