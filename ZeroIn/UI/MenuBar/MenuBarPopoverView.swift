@@ -276,6 +276,43 @@ struct MenuBarPopoverView: View {
 
             Spacer(minLength: 4)
 
+            if autoTrackingService.isAssignToTaskEnabled,
+               let assignable = autoTrackingService.latestAssignableSession(),
+               !incompleteTasks.isEmpty {
+                let elapsed = assignable.elapsedDuration(at: autoTrackingService.currentTime)
+                Menu {
+                    Section("Assign \(assignable.appName) (\(TimeFormatting.formatCompact(elapsed)))") {
+                        ForEach(incompleteTasks.prefix(10)) { task in
+                            Button {
+                                autoTrackingService.assignSession(assignable, to: task, timerEngine: timerEngine)
+                            } label: {
+                                if let project = task.project {
+                                    Text("\(task.title) · \(project.name)")
+                                } else {
+                                    Text(task.title)
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "plus.circle")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text("Assign")
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+                    .padding(.horizontal, 7.5)
+                    .padding(.vertical, 3.5)
+                    .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Assign \(assignable.appName) time to a task")
+            }
+
             Button {
                 autoTrackingService.togglePause()
             } label: {

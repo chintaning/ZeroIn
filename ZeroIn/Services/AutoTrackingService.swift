@@ -310,14 +310,49 @@ final class AutoTrackingService {
 
     /// Converts an automatic app session into a manual `TimeSession` on `task`,
     /// and marks the app session as assigned so it isn't double-counted.
+    /// If the session is currently running, it splits at `now` and continues tracking in a new session.
     func assignSession(_ appSession: AppUsageSession, to task: TaskItem, timerEngine: TimerEngine) {
         guard isAssignToTaskEnabled, !appSession.isAssigned else { return }
-        let effectiveEnd = appSession.endTime ?? dateProvider()
+        let now = dateProvider()
+        let wasRunning = appSession.isRunning && activeSession?.id == appSession.id
+        let effectiveEnd = appSession.endTime ?? now
         guard effectiveEnd > appSession.startTime else { return }
+
+        if wasRunning {
+            appSession.endTime = effectiveEnd
+        }
 
         timerEngine.addManualSession(to: task, startTime: appSession.startTime, endTime: effectiveEnd)
         appSession.assignedTaskID = task.id
+
+        if wasRunning {
+            let continuation = AppUsageSession(
+                appName: appSession.appName,
+                bundleID: appSession.bundleID,
+                startTime: effectiveEnd,
+                endTime: nil
+            )
+            modelContext.insert(continuation)
+            activeSession = continuation
+            saveHeartbeat(effectiveEnd)
+        }
+
         saveContext()
+    }
+
+    /// Returns the active session (if >= 15s) or the most recent unassigned session from today.
+    func latestAssignableSession() -> AppUsageSession? {
+        let now = dateProvider()
+        if let active = activeSession, !active.isAssigned, active.elapsedDuration(at: now) >= 15 {
+            return active
+        }
+        let startOfToday = Calendar.current.startOfDay(for: now)
+        let descriptor = FetchDescriptor<AppUsageSession>(
+            predicate: #Predicate { $0.startTime >= startOfToday && $0.assignedTaskID == nil },
+            sortBy: [SortDescriptor(\.startTime, order: .reverse)]
+        )
+        let recent = (try? modelContext.fetch(descriptor)) ?? []
+        return recent.first(where: { $0.elapsedDuration(at: now) >= 15 })
     }
 
     // MARK: - Private Helpers
@@ -342,8 +377,8 @@ final class AutoTrackingService {
     private func closeActiveSession(at endTime: Date) {
         guard let session = activeSession else { return }
         let safeEnd = max(session.startTime, endTime)
-        if safeEnd.timeIntervalSince(session.startTime) < 1 {
-            // Discard sub-1-second accidental switch noise.
+        if safeEnd.timeIntervalSince(session.startTime) < 15 {
+            // Discard brief (<15s) app-switch flickers (e.g. Cmd+Tab or Spotlight).
             modelContext.delete(session)
         } else {
             session.endTime = safeEnd

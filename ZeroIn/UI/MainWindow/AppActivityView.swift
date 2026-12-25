@@ -337,7 +337,7 @@ struct AppActivityView: View {
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 3.5)
                                         .background(Capsule().fill(Color.primary.opacity(0.06)))
-                                } else if !session.isRunning && !activeTasks.isEmpty {
+                                } else if !activeTasks.isEmpty {
                                     Menu {
                                         ForEach(activeTasks) { task in
                                             Button {
