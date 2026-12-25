@@ -111,7 +111,7 @@ final class AutoTrackingService {
         userDefaults: UserDefaults = .standard,
         dateProvider: @escaping () -> Date = { .now },
         idleSecondsProvider: @escaping () -> TimeInterval = {
-            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .null)
+            AutoTrackingService.systemIdleSeconds()
         },
         frontmostAppProvider: @escaping () -> (appName: String, bundleID: String)? = {
             guard let app = NSWorkspace.shared.frontmostApplication,
@@ -322,6 +322,18 @@ final class AutoTrackingService {
 
     // MARK: - Private Helpers
 
+    private static func systemIdleSeconds() -> TimeInterval {
+        // UInt32.max (~0) corresponds to CoreGraphics' kCGAnyInputEventType (mouse, trackpad, or keyboard).
+        if let anyInput = CGEventType(rawValue: UInt32.max) {
+            return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        }
+        return min(
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .mouseMoved),
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown),
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
+        )
+    }
+
     private func beginSessionForFrontmostApp() {
         guard let front = frontmostAppProvider() else { return }
         handleAppActivated(appName: front.appName, bundleID: front.bundleID)
@@ -412,7 +424,7 @@ final class AutoTrackingService {
             }
         }
 
-        tickTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+        tickTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.checkIdleState()
             }
