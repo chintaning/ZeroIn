@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import CoreGraphics
 import Foundation
 import Observation
@@ -10,10 +11,11 @@ enum AutoTrackingState: Equatable {
     case paused
     case idle
     case tracking(appName: String)
+    case autoLoggingTask(taskTitle: String)
 }
 
 /// Automatically records which macOS app is active and for how long,
-/// pausing on idle, sleep, screen lock, or manual pause.
+/// optionally reading window titles (via Accessibility) to log time directly to matching tasks.
 @Observable
 @MainActor
 final class AutoTrackingService {
@@ -21,6 +23,8 @@ final class AutoTrackingService {
         static let isEnabled = "zeroin.autoTracking.isEnabled"
         static let idleLimitMinutes = "zeroin.autoTracking.idleLimitMinutes"
         static let isAssignToTaskEnabled = "zeroin.autoTracking.isAssignToTaskEnabled"
+        static let isWindowTitleTrackingEnabled = "zeroin.autoTracking.isWindowTitleTrackingEnabled"
+        static let isAutoLogMatchedTasksEnabled = "zeroin.autoTracking.isAutoLogMatchedTasksEnabled"
         static let excludedApps = "zeroin.autoTracking.excludedApps"
         static let lastHeartbeat = "zeroin.autoTracking.lastHeartbeat"
     }
@@ -30,9 +34,15 @@ final class AutoTrackingService {
     private let dateProvider: () -> Date
     private let idleSecondsProvider: () -> TimeInterval
     private let frontmostAppProvider: () -> (appName: String, bundleID: String)?
+    private let windowTitleProvider: () -> String?
 
-    /// Current open session in SwiftData (nil when off, paused, idle, or in an excluded app).
+    weak var timerEngine: TimerEngine?
+
+    /// Current open app session in SwiftData (nil when off, paused, idle, excluded, or auto-logging a task).
     private(set) var activeSession: AppUsageSession?
+    /// Current open task session created automatically via window-title matching.
+    private(set) var activeAutoMatchedSession: TimeSession?
+    private(set) var activeAutoMatchedTask: TaskItem?
     /// Live clock updated every second while actively tracking so UI durations stay fresh.
     private(set) var currentTime: Date
 
@@ -51,7 +61,7 @@ final class AutoTrackingService {
                 isIdlePaused = false
                 isSystemPaused = false
                 stopMonitoring()
-                closeActiveSession(at: dateProvider())
+                closeAllActiveSessions(at: dateProvider())
             }
         }
     }
@@ -61,7 +71,7 @@ final class AutoTrackingService {
         didSet {
             guard isEnabled else { return }
             if isManuallyPaused {
-                closeActiveSession(at: dateProvider())
+                closeAllActiveSessions(at: dateProvider())
             } else if !isIdlePaused && !isSystemPaused {
                 beginSessionForFrontmostApp()
             }
@@ -92,6 +102,27 @@ final class AutoTrackingService {
         }
     }
 
+    /// When enabled (and Accessibility permission is granted), records window titles too.
+    var isWindowTitleTrackingEnabled: Bool {
+        didSet {
+            userDefaults.set(isWindowTitleTrackingEnabled, forKey: Key.isWindowTitleTrackingEnabled)
+            refreshAccessibilityStatus()
+        }
+    }
+
+    /// When enabled, window titles matching a task's keyword log time directly onto that task.
+    var isAutoLogMatchedTasksEnabled: Bool {
+        didSet {
+            userDefaults.set(isAutoLogMatchedTasksEnabled, forKey: Key.isAutoLogMatchedTasksEnabled)
+            if !isAutoLogMatchedTasksEnabled {
+                closeActiveAutoMatchedSession(at: dateProvider())
+            }
+        }
+    }
+
+    /// Cached Accessibility trust state so Settings UI updates cleanly.
+    private(set) var hasAccessibilityPermission: Bool = AXIsProcessTrusted()
+
     /// Map of `[bundleID: appName]` for apps the user chose not to track.
     private(set) var excludedApps: [String: String] {
         didSet {
@@ -109,6 +140,7 @@ final class AutoTrackingService {
     init(
         modelContext: ModelContext,
         userDefaults: UserDefaults = .standard,
+        timerEngine: TimerEngine? = nil,
         dateProvider: @escaping () -> Date = { .now },
         idleSecondsProvider: @escaping () -> TimeInterval = {
             AutoTrackingService.systemIdleSeconds()
@@ -120,13 +152,18 @@ final class AutoTrackingService {
             }
             let name = app.localizedName ?? bundleID
             return (name, bundleID)
-        }
+        },
+        windowTitleProvider: (() -> String?)? = nil
     ) {
         self.modelContext = modelContext
         self.userDefaults = userDefaults
+        self.timerEngine = timerEngine
         self.dateProvider = dateProvider
         self.idleSecondsProvider = idleSecondsProvider
         self.frontmostAppProvider = frontmostAppProvider
+        self.windowTitleProvider = windowTitleProvider ?? {
+            AutoTrackingService.frontmostWindowTitle()
+        }
         self.currentTime = dateProvider()
 
         self.isEnabled = userDefaults.bool(forKey: Key.isEnabled)
@@ -137,6 +174,12 @@ final class AutoTrackingService {
         } else {
             self.isAssignToTaskEnabled = userDefaults.bool(forKey: Key.isAssignToTaskEnabled)
         }
+        self.isWindowTitleTrackingEnabled = userDefaults.bool(forKey: Key.isWindowTitleTrackingEnabled)
+        if userDefaults.object(forKey: Key.isAutoLogMatchedTasksEnabled) == nil {
+            self.isAutoLogMatchedTasksEnabled = true
+        } else {
+            self.isAutoLogMatchedTasksEnabled = userDefaults.bool(forKey: Key.isAutoLogMatchedTasksEnabled)
+        }
         self.excludedApps = (userDefaults.dictionary(forKey: Key.excludedApps) as? [String: String]) ?? [:]
     }
 
@@ -144,12 +187,22 @@ final class AutoTrackingService {
         guard isEnabled else { return .off }
         if isManuallyPaused || isSystemPaused { return .paused }
         if isIdlePaused { return .idle }
+        if let task = activeAutoMatchedTask { return .autoLoggingTask(taskTitle: task.title) }
         if let activeSession { return .tracking(appName: activeSession.appName) }
         return .paused
     }
 
     var isActivelyRecording: Bool {
-        isEnabled && !isManuallyPaused && !isIdlePaused && !isSystemPaused && activeSession != nil
+        isEnabled && !isManuallyPaused && !isIdlePaused && !isSystemPaused && (activeSession != nil || activeAutoMatchedSession != nil)
+    }
+
+    func refreshAccessibilityStatus() {
+        hasAccessibilityPermission = AXIsProcessTrusted()
+    }
+
+    func requestAccessibilityPermission() {
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+        hasAccessibilityPermission = AXIsProcessTrustedWithOptions(options)
     }
 
     /// Call once on app launch to close any sessions left open if ZeroIn quit unexpectedly,
@@ -213,31 +266,11 @@ final class AutoTrackingService {
 
         let now = dateProvider()
         currentTime = now
-
-        // If the same app is already open, keep the current session going.
-        if let activeSession, activeSession.bundleID == bundleID {
-            return
-        }
-
-        closeActiveSession(at: now)
-
-        // Skip apps the user excluded.
-        guard !isExcluded(bundleID: bundleID) else { return }
-
-        let newSession = AppUsageSession(
-            appName: appName,
-            bundleID: bundleID,
-            startTime: now,
-            endTime: nil
-        )
-        modelContext.insert(newSession)
-        activeSession = newSession
-        saveHeartbeat(now)
-        saveContext()
+        evaluateContext(appName: appName, bundleID: bundleID, at: now)
     }
 
-    /// Checks keyboard/mouse idle time. Closes the active session at the last input time if idle,
-    /// and resumes when input returns.
+    /// Checks keyboard/mouse idle time, refreshes window-title tracking/task matching,
+    /// closes the active session at the last input time if idle, and resumes when input returns.
     func checkIdleState() {
         guard isEnabled, !isManuallyPaused, !isSystemPaused else { return }
 
@@ -250,10 +283,15 @@ final class AutoTrackingService {
             if idleSeconds >= threshold {
                 // End the session at the last time the user actually touched the keyboard or mouse.
                 let lastInputTime = now.addingTimeInterval(-idleSeconds)
-                closeActiveSession(at: lastInputTime)
+                closeAllActiveSessions(at: lastInputTime)
                 isIdlePaused = true
-            } else if activeSession != nil {
-                saveHeartbeat(now)
+            } else {
+                if isWindowTitleTrackingEnabled, let front = frontmostAppProvider() {
+                    evaluateContext(appName: front.appName, bundleID: front.bundleID, at: now)
+                }
+                if activeSession != nil || activeAutoMatchedSession != nil {
+                    saveHeartbeat(now)
+                }
             }
         } else {
             // Resume automatically as soon as input returns.
@@ -267,7 +305,7 @@ final class AutoTrackingService {
     func handleSystemSleepOrLock() {
         guard isEnabled else { return }
         isSystemPaused = true
-        closeActiveSession(at: dateProvider())
+        closeAllActiveSessions(at: dateProvider())
     }
 
     func handleSystemUnlock() {
@@ -280,7 +318,7 @@ final class AutoTrackingService {
     }
 
     func handleAppWillTerminate() {
-        closeActiveSession(at: dateProvider())
+        closeAllActiveSessions(at: dateProvider())
         stopMonitoring()
     }
 
@@ -367,6 +405,116 @@ final class AutoTrackingService {
             CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown),
             CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
         )
+    }
+
+    private static func frontmostWindowTitle() -> String? {
+        guard AXIsProcessTrusted(),
+              let app = NSWorkspace.shared.frontmostApplication else {
+            return nil
+        }
+        let appElement = AXUIElementCreateApplication(app.processIdentifier)
+        var focusedWindow: CFTypeRef?
+        let windowResult = AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &focusedWindow)
+        guard windowResult == .success, let windowElement = focusedWindow else {
+            return nil
+        }
+        var titleValue: CFTypeRef?
+        let titleResult = AXUIElementCopyAttributeValue(windowElement as! AXUIElement, kAXTitleAttribute as CFString, &titleValue)
+        guard titleResult == .success, let title = titleValue as? String else {
+            return nil
+        }
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private func evaluateContext(appName: String, bundleID: String, at now: Date) {
+        if isExcluded(bundleID: bundleID) {
+            closeAllActiveSessions(at: now)
+            return
+        }
+
+        let windowTitle = isWindowTitleTrackingEnabled ? windowTitleProvider() : nil
+
+        // 1. Check if the window title matches any task's Auto-Match keyword.
+        if isWindowTitleTrackingEnabled,
+           isAutoLogMatchedTasksEnabled,
+           let title = windowTitle,
+           let matchedTask = findMatchingTask(for: title) {
+            closeActiveSession(at: now)
+
+            if activeAutoMatchedTask?.id == matchedTask.id, activeAutoMatchedSession != nil {
+                return
+            }
+
+            closeActiveAutoMatchedSession(at: now)
+
+            // Do not create a duplicate session if the user already pressed Play manually on this task.
+            if timerEngine?.isRunning(matchedTask) != true {
+                let taskSession = TimeSession(startTime: now, endTime: nil, duration: 0, task: matchedTask)
+                modelContext.insert(taskSession)
+                matchedTask.sessions.append(taskSession)
+                activeAutoMatchedSession = taskSession
+                activeAutoMatchedTask = matchedTask
+                saveHeartbeat(now)
+                saveContext()
+            }
+            return
+        }
+
+        // 2. Otherwise fall back to normal app-level session tracking (with optional window title).
+        closeActiveAutoMatchedSession(at: now)
+
+        if let activeSession,
+           activeSession.bundleID == bundleID,
+           activeSession.windowTitle == windowTitle {
+            return
+        }
+
+        closeActiveSession(at: now)
+
+        let newSession = AppUsageSession(
+            appName: appName,
+            bundleID: bundleID,
+            windowTitle: windowTitle,
+            startTime: now,
+            endTime: nil
+        )
+        modelContext.insert(newSession)
+        activeSession = newSession
+        saveHeartbeat(now)
+        saveContext()
+    }
+
+    private func findMatchingTask(for windowTitle: String) -> TaskItem? {
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate { !$0.isCompleted && !$0.isArchived },
+            sortBy: [SortDescriptor(\.sortOrder), SortDescriptor(\.createdAt)]
+        )
+        let tasks = (try? modelContext.fetch(descriptor)) ?? []
+        return tasks.first(where: { $0.matchesWindowTitle(windowTitle) })
+    }
+
+    private func closeAllActiveSessions(at endTime: Date) {
+        closeActiveSession(at: endTime)
+        closeActiveAutoMatchedSession(at: endTime)
+    }
+
+    private func closeActiveAutoMatchedSession(at endTime: Date) {
+        guard let session = activeAutoMatchedSession else {
+            activeAutoMatchedTask = nil
+            return
+        }
+        let safeEnd = max(session.startTime, endTime)
+        let duration = safeEnd.timeIntervalSince(session.startTime)
+        if duration < 15 {
+            modelContext.delete(session)
+        } else {
+            session.endTime = safeEnd
+            session.duration = duration
+        }
+        activeAutoMatchedSession = nil
+        activeAutoMatchedTask = nil
+        saveContext()
     }
 
     private func beginSessionForFrontmostApp() {

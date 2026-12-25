@@ -73,6 +73,29 @@ struct SettingsView: View {
 
                 Toggle("1-Click Assign to Task", isOn: assignToTaskBinding)
 
+                Toggle("Track window titles", isOn: windowTitleTrackingBinding)
+
+                if autoTrackingService.isWindowTitleTrackingEnabled {
+                    HStack {
+                        Text("Accessibility Permission")
+                        Spacer()
+                        Text(autoTrackingService.hasAccessibilityPermission ? "Allowed" : "Not Granted")
+                            .foregroundStyle(autoTrackingService.hasAccessibilityPermission ? .green : .orange)
+                        if !autoTrackingService.hasAccessibilityPermission {
+                            Button("Grant Access") {
+                                autoTrackingService.requestAccessibilityPermission()
+                            }
+                            .controlSize(.small)
+                        }
+                        Button("Refresh") {
+                            autoTrackingService.refreshAccessibilityStatus()
+                        }
+                        .controlSize(.small)
+                    }
+
+                    Toggle("Auto-log matched tasks", isOn: autoLogMatchedBinding)
+                }
+
                 let excluded = autoTrackingService.excludedApps.sorted { $0.value < $1.value }
                 if !excluded.isEmpty {
                     ForEach(excluded, id: \.key) { bundleID, appName in
@@ -264,6 +287,25 @@ struct SettingsView: View {
         Binding(
             get: { autoTrackingService.isAssignToTaskEnabled },
             set: { autoTrackingService.isAssignToTaskEnabled = $0 }
+        )
+    }
+
+    private var windowTitleTrackingBinding: Binding<Bool> {
+        Binding(
+            get: { autoTrackingService.isWindowTitleTrackingEnabled },
+            set: { newValue in
+                autoTrackingService.isWindowTitleTrackingEnabled = newValue
+                if newValue && !autoTrackingService.hasAccessibilityPermission {
+                    autoTrackingService.requestAccessibilityPermission()
+                }
+            }
+        )
+    }
+
+    private var autoLogMatchedBinding: Binding<Bool> {
+        Binding(
+            get: { autoTrackingService.isAutoLogMatchedTasksEnabled },
+            set: { autoTrackingService.isAutoLogMatchedTasksEnabled = $0 }
         )
     }
 

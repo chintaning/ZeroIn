@@ -87,6 +87,7 @@ final class TaskItem {
     var isArchived: Bool = false
     var archivedAt: Date? = nil
     var restoredFromArchiveAt: Date? = nil
+    var autoMatchKeyword: String = ""
     var project: Project?
 
     @Relationship(deleteRule: .cascade, inverse: \TimeSession.task)
@@ -154,6 +155,18 @@ final class TaskItem {
     var priority: TaskPriority {
         get { TaskPriority(rawValue: priorityRawValue) ?? .none }
         set { priorityRawValue = newValue.rawValue }
+    }
+
+    var autoMatchKeywords: [String] {
+        autoMatchKeyword
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    func matchesWindowTitle(_ title: String) -> Bool {
+        guard !title.isEmpty else { return false }
+        return autoMatchKeywords.contains { title.localizedCaseInsensitiveContains($0) }
     }
 
     var isIncludedInToday: Bool {

@@ -25,7 +25,10 @@ struct ZeroInApp: App {
         engine.archiveStaleTasksIfNeeded()
         _timerEngine = State(initialValue: engine)
 
-        let autoTracker = AutoTrackingService(modelContext: controller.container.mainContext)
+        let autoTracker = AutoTrackingService(
+            modelContext: controller.container.mainContext,
+            timerEngine: engine
+        )
         autoTracker.startIfEnabled()
         _autoTrackingService = State(initialValue: autoTracker)
     }

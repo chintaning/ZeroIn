@@ -8,6 +8,7 @@ final class AppUsageSession {
     var id: UUID
     var appName: String
     var bundleID: String
+    var windowTitle: String? = nil
     var startTime: Date
     var endTime: Date?
     /// Set when the user converts this automatic session into a manual task session via 1-click assign.
@@ -17,6 +18,7 @@ final class AppUsageSession {
         id: UUID = UUID(),
         appName: String,
         bundleID: String,
+        windowTitle: String? = nil,
         startTime: Date = .now,
         endTime: Date? = nil,
         assignedTaskID: UUID? = nil
@@ -24,6 +26,7 @@ final class AppUsageSession {
         self.id = id
         self.appName = appName
         self.bundleID = bundleID
+        self.windowTitle = windowTitle
         self.startTime = startTime
         self.endTime = endTime
         self.assignedTaskID = assignedTaskID

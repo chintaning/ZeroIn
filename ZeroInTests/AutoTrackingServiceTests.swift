@@ -12,6 +12,7 @@ final class AutoTrackingServiceTests: XCTestCase {
     private var currentDate: Date!
     private var idleSeconds: TimeInterval!
     private var frontmostApp: (appName: String, bundleID: String)?
+    private var windowTitle: String?
     private var service: AutoTrackingService!
 
     override func setUpWithError() throws {
@@ -22,13 +23,15 @@ final class AutoTrackingServiceTests: XCTestCase {
         currentDate = Date(timeIntervalSince1970: 1_760_000_000)
         idleSeconds = 0
         frontmostApp = ("After Effects", "com.adobe.AfterEffects")
+        windowTitle = nil
 
         service = AutoTrackingService(
             modelContext: context,
             userDefaults: defaults,
             dateProvider: { [unowned self] in self.currentDate },
             idleSecondsProvider: { [unowned self] in self.idleSeconds },
-            frontmostAppProvider: { [unowned self] in self.frontmostApp }
+            frontmostAppProvider: { [unowned self] in self.frontmostApp },
+            windowTitleProvider: { [unowned self] in self.windowTitle }
         )
     }
 
@@ -143,5 +146,37 @@ final class AutoTrackingServiceTests: XCTestCase {
         // Second assign is prevented
         service.assignSession(session, to: task, timerEngine: engine)
         XCTAssertEqual(task.sessions.count, 1)
+    }
+
+    func testWindowTitleAutoMatchesTaskAndLogsTimeDirectly() throws {
+        let engine = TimerEngine(
+            modelContext: context,
+            notificationService: NotificationService.shared,
+            userDefaults: defaults,
+            dateProvider: { [unowned self] in self.currentDate }
+        )
+        service.timerEngine = engine
+
+        let task = try XCTUnwrap(engine.createTask(rawInput: "Client Reel Edit"))
+        task.autoMatchKeyword = "Client_Reel, Reel_v4"
+        try context.save()
+
+        service.isWindowTitleTrackingEnabled = true
+        service.isAutoLogMatchedTasksEnabled = true
+        windowTitle = "After Effects — Client_Reel_v2.aep"
+        service.isEnabled = true
+
+        XCTAssertEqual(service.activeAutoMatchedTask?.id, task.id)
+        XCTAssertNil(service.activeSession)
+
+        // Advance 2 minutes and switch to an unmatched window title
+        currentDate = currentDate.addingTimeInterval(120)
+        windowTitle = "Untitled Project"
+        service.checkIdleState()
+
+        XCTAssertNil(service.activeAutoMatchedTask)
+        XCTAssertEqual(service.activeSession?.windowTitle, "Untitled Project")
+        XCTAssertEqual(task.sessions.count, 1)
+        XCTAssertEqual(task.totalDuration(), 120, accuracy: 0.1)
     }
 }

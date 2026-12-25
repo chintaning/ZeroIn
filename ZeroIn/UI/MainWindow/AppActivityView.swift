@@ -213,6 +213,7 @@ struct AppActivityView: View {
         case .paused: return "Auto Paused · Resume"
         case .idle: return "Auto Idle"
         case .tracking(let appName): return "Tracking: \(appName)"
+        case .autoLoggingTask(let taskTitle): return "Auto-logging: \(taskTitle)"
         }
     }
 
@@ -313,6 +314,13 @@ struct AppActivityView: View {
                                 Text(session.appName)
                                     .font(.callout.weight(.medium))
                                     .lineLimit(1)
+
+                                if let title = session.windowTitle, !title.isEmpty {
+                                    Text(title)
+                                        .font(.caption2)
+                                        .foregroundStyle(.tertiary)
+                                        .lineLimit(1)
+                                }
 
                                 HStack(spacing: 4) {
                                     Text(session.startTime.formatted(date: .omitted, time: .shortened))

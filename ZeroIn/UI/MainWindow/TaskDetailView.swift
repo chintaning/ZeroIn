@@ -363,6 +363,26 @@ struct TaskDetailView: View {
                     .controlSize(.small)
                     .tint(Color.primary.opacity(0.45))
             }
+
+            Divider().opacity(0.3)
+
+            HStack(spacing: 8) {
+                Text("Auto-Match")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                TextField("Window keyword...", text: $task.autoMatchKeyword)
+                    .textFieldStyle(.plain)
+                    .font(.caption)
+                    .multilineTextAlignment(.trailing)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .frame(maxWidth: 165)
+                    .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                    .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                    .onChange(of: task.autoMatchKeyword) { _, _ in
+                        timerEngine.saveContext()
+                    }
+            }
         }
     }
 
