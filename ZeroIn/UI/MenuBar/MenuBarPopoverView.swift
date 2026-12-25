@@ -224,6 +224,7 @@ struct MenuBarPopoverView: View {
                 autoTrackingStatusBar
                     .padding(.horizontal, 12)
                     .padding(.top, 6)
+                    .padding(.bottom, timerEngine.activeTask == nil ? 6 : 0)
             }
 
             if let activeTask = timerEngine.activeTask {
