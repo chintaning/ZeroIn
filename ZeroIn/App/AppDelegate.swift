@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func applicationDidFinishLaunching(_ notification: Notification) {
         if Bundle.main.bundleURL.pathExtension == "app" {
             UNUserNotificationCenter.current().delegate = self
+            NotificationService.shared.registerNotificationCategories()
         }
 
         sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -133,5 +134,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .sound]
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let content = response.notification.request.content
+        guard content.categoryIdentifier == NotificationService.autoMatchCategoryIdentifier else {
+            return
+        }
+        let action = response.actionIdentifier
+        guard action == UNNotificationDefaultActionIdentifier
+            || action == NotificationService.autoMatchStartActionIdentifier else {
+            return
+        }
+        guard let rawID = content.userInfo["taskID"] as? String,
+              let taskID = UUID(uuidString: rawID) else {
+            return
+        }
+        await MainActor.run {
+            self.autoTrackingService?.startAutoMatchedTaskFromNotification(taskID: taskID)
+        }
     }
 }

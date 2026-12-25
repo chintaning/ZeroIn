@@ -93,7 +93,15 @@ struct SettingsView: View {
                         .controlSize(.small)
                     }
 
-                    Toggle("Auto-log matched tasks", isOn: autoLogMatchedBinding)
+                    Toggle("Auto-match tasks", isOn: autoLogMatchedBinding)
+
+                    if autoTrackingService.isAutoLogMatchedTasksEnabled {
+                        Picker("When matched", selection: autoMatchModeBinding) {
+                            ForEach(AutoMatchMode.allCases) { mode in
+                                Text(mode.rawValue).tag(mode)
+                            }
+                        }
+                    }
                 }
 
                 let excluded = autoTrackingService.excludedApps.sorted { $0.value < $1.value }
@@ -306,6 +314,13 @@ struct SettingsView: View {
         Binding(
             get: { autoTrackingService.isAutoLogMatchedTasksEnabled },
             set: { autoTrackingService.isAutoLogMatchedTasksEnabled = $0 }
+        )
+    }
+
+    private var autoMatchModeBinding: Binding<AutoMatchMode> {
+        Binding(
+            get: { autoTrackingService.autoMatchMode },
+            set: { autoTrackingService.autoMatchMode = $0 }
         )
     }
 

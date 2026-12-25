@@ -5,6 +5,14 @@ import Foundation
 import Observation
 import SwiftData
 
+/// Represents how ZeroIn responds when an app/window matches a task.
+enum AutoMatchMode: String, CaseIterable, Identifiable, Sendable {
+    case askWithNotification = "Notify & Tap to Start"
+    case autoStart = "Auto-Start Timer"
+
+    var id: String { rawValue }
+}
+
 /// Represents the current state of automatic app tracking for UI badges.
 enum AutoTrackingState: Equatable {
     case off
@@ -25,6 +33,7 @@ final class AutoTrackingService {
         static let isAssignToTaskEnabled = "zeroin.autoTracking.isAssignToTaskEnabled"
         static let isWindowTitleTrackingEnabled = "zeroin.autoTracking.isWindowTitleTrackingEnabled"
         static let isAutoLogMatchedTasksEnabled = "zeroin.autoTracking.isAutoLogMatchedTasksEnabled"
+        static let autoMatchMode = "zeroin.autoTracking.autoMatchMode"
         static let excludedApps = "zeroin.autoTracking.excludedApps"
         static let lastHeartbeat = "zeroin.autoTracking.lastHeartbeat"
     }
@@ -35,8 +44,12 @@ final class AutoTrackingService {
     private let idleSecondsProvider: () -> TimeInterval
     private let frontmostAppProvider: () -> (appName: String, bundleID: String)?
     private let windowTitleProvider: () -> String?
+    private let matchPromptHandler: (TaskItem, String, String?) -> Void
 
     weak var timerEngine: TimerEngine?
+
+    /// Cooldown map so we don't re-notify for the same task every second.
+    private var lastPromptedTaskTimes: [UUID: Date] = [:]
 
     /// Current open app session in SwiftData (nil when off, paused, idle, excluded, or auto-logging a task).
     private(set) var activeSession: AppUsageSession?
@@ -109,13 +122,20 @@ final class AutoTrackingService {
         }
     }
 
-    /// When enabled, window titles matching a task's keyword log time directly onto that task.
+    /// When enabled, window titles matching a task's keyword trigger task tracking/prompt.
     var isAutoLogMatchedTasksEnabled: Bool {
         didSet {
             userDefaults.set(isAutoLogMatchedTasksEnabled, forKey: Key.isAutoLogMatchedTasksEnabled)
             if !isAutoLogMatchedTasksEnabled {
                 closeActiveAutoMatchedSession(at: dateProvider())
             }
+        }
+    }
+
+    /// Whether matched tasks ask via notification ("Working on this?") or start immediately.
+    var autoMatchMode: AutoMatchMode {
+        didSet {
+            userDefaults.set(autoMatchMode.rawValue, forKey: Key.autoMatchMode)
         }
     }
 
@@ -152,7 +172,8 @@ final class AutoTrackingService {
             let name = app.localizedName ?? bundleID
             return (name, bundleID)
         },
-        windowTitleProvider: (() -> String?)? = nil
+        windowTitleProvider: (() -> String?)? = nil,
+        matchPromptHandler: ((TaskItem, String, String?) -> Void)? = nil
     ) {
         self.modelContext = modelContext
         self.userDefaults = userDefaults
@@ -162,6 +183,14 @@ final class AutoTrackingService {
         self.frontmostAppProvider = frontmostAppProvider
         self.windowTitleProvider = windowTitleProvider ?? {
             AutoTrackingService.frontmostWindowTitle()
+        }
+        self.matchPromptHandler = matchPromptHandler ?? { task, appName, windowTitle in
+            NotificationService.shared.sendAutoMatchPrompt(
+                taskID: task.id,
+                taskTitle: task.title,
+                appName: appName,
+                windowTitle: windowTitle
+            )
         }
         self.currentTime = dateProvider()
 
@@ -179,6 +208,8 @@ final class AutoTrackingService {
         } else {
             self.isAutoLogMatchedTasksEnabled = userDefaults.bool(forKey: Key.isAutoLogMatchedTasksEnabled)
         }
+        let savedMode = userDefaults.string(forKey: Key.autoMatchMode) ?? AutoMatchMode.askWithNotification.rawValue
+        self.autoMatchMode = AutoMatchMode(rawValue: savedMode) ?? .askWithNotification
         self.excludedApps = (userDefaults.dictionary(forKey: Key.excludedApps) as? [String: String]) ?? [:]
     }
 
@@ -443,25 +474,32 @@ final class AutoTrackingService {
         if isWindowTitleTrackingEnabled,
            isAutoLogMatchedTasksEnabled,
            let matchedTask = findMatchingTask(appName: appName, windowTitle: windowTitle) {
-            closeActiveSession(at: now)
-
-            if autoStartedTask?.id == matchedTask.id {
+            if autoStartedTask?.id == matchedTask.id || timerEngine?.isRunning(matchedTask) == true {
                 return
             }
 
-            closeActiveAutoMatchedSession(at: now)
-
-            // Start the task's actual TimerEngine timer so the Menu Bar pill lights up too.
-            if timerEngine?.isRunning(matchedTask) != true {
+            switch autoMatchMode {
+            case .autoStart:
+                closeActiveSession(at: now)
+                closeActiveAutoMatchedSession(at: now)
                 timerEngine?.play(task: matchedTask)
                 autoStartedTask = matchedTask
                 saveHeartbeat(now)
+                return
+
+            case .askWithNotification:
+                let lastPrompt = lastPromptedTaskTimes[matchedTask.id] ?? .distantPast
+                if now.timeIntervalSince(lastPrompt) >= 20 * 60 {
+                    lastPromptedTaskTimes[matchedTask.id] = now
+                    matchPromptHandler(matchedTask, appName, windowTitle)
+                }
             }
-            return
         }
 
         // 2. Otherwise fall back to normal app-level session tracking (with optional window title).
-        closeActiveAutoMatchedSession(at: now)
+        if autoMatchMode == .autoStart {
+            closeActiveAutoMatchedSession(at: now)
+        }
 
         if let activeSession,
            activeSession.bundleID == bundleID,
@@ -538,6 +576,21 @@ final class AutoTrackingService {
         }
 
         return nil
+    }
+
+    func startAutoMatchedTaskFromNotification(taskID: UUID) {
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate { $0.id == taskID && !$0.isArchived }
+        )
+        guard let task = (try? modelContext.fetch(descriptor))?.first else { return }
+        let now = dateProvider()
+        closeActiveSession(at: now)
+        closeActiveAutoMatchedSession(at: now)
+        if timerEngine?.isRunning(task) != true {
+            timerEngine?.play(task: task)
+        }
+        autoStartedTask = task
+        saveHeartbeat(now)
     }
 
     private func closeAllActiveSessions(at endTime: Date) {

@@ -79,6 +79,8 @@ final class NotificationService: MilestoneScheduling {
     private nonisolated static let identifierPrefix = "zeroin.milestone."
     private nonisolated static let pomodoroPrefix = "zeroin.pomodoro."
     private nonisolated static let morningDigestPrefix = "zeroin.morningDigest."
+    nonisolated static let autoMatchCategoryIdentifier = "zeroin.autoMatchPrompt"
+    nonisolated static let autoMatchStartActionIdentifier = "zeroin.autoMatch.startTask"
 
     private var isAppBundle: Bool {
         Bundle.main.bundleURL.pathExtension == "app"
@@ -211,6 +213,45 @@ final class NotificationService: MilestoneScheduling {
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
         let identifier = "\(Self.pomodoroPrefix)\(sessionID.uuidString)"
         center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+    }
+
+    func registerNotificationCategories() {
+        guard isAppBundle else { return }
+        let startAction = UNNotificationAction(
+            identifier: Self.autoMatchStartActionIdentifier,
+            title: "Start Timer",
+            options: []
+        )
+        let category = UNNotificationCategory(
+            identifier: Self.autoMatchCategoryIdentifier,
+            actions: [startAction],
+            intentIdentifiers: [],
+            options: []
+        )
+        UNUserNotificationCenter.current().setNotificationCategories([category])
+    }
+
+    func sendAutoMatchPrompt(taskID: UUID, taskTitle: String, appName: String, windowTitle: String?) {
+        guard isAppBundle else { return }
+        requestAuthorizationIfNeeded()
+
+        let content = UNMutableNotificationContent()
+        content.title = "Working on \"\(taskTitle)\"?"
+        if let windowTitle, !windowTitle.isEmpty {
+            content.body = "\(appName) · \(windowTitle)\nTap to start live tracking."
+        } else {
+            content.body = "\(appName)\nTap to start live tracking."
+        }
+        content.userInfo = ["taskID": taskID.uuidString]
+        content.categoryIdentifier = Self.autoMatchCategoryIdentifier
+        content.sound = .default
+
+        let request = UNNotificationRequest(
+            identifier: "zeroin.automatch.\(taskID.uuidString)",
+            content: content,
+            trigger: nil
+        )
+        UNUserNotificationCenter.current().add(request)
     }
 
     func cancelMilestones() {

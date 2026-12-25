@@ -13,6 +13,7 @@ final class AutoTrackingServiceTests: XCTestCase {
     private var idleSeconds: TimeInterval!
     private var frontmostApp: (appName: String, bundleID: String)?
     private var windowTitle: String?
+    private var promptedTasks: [(taskID: UUID, appName: String, windowTitle: String?)] = []
     private var service: AutoTrackingService!
 
     override func setUpWithError() throws {
@@ -24,6 +25,7 @@ final class AutoTrackingServiceTests: XCTestCase {
         idleSeconds = 0
         frontmostApp = ("After Effects", "com.adobe.AfterEffects")
         windowTitle = nil
+        promptedTasks = []
 
         service = AutoTrackingService(
             modelContext: context,
@@ -31,7 +33,10 @@ final class AutoTrackingServiceTests: XCTestCase {
             dateProvider: { [unowned self] in self.currentDate },
             idleSecondsProvider: { [unowned self] in self.idleSeconds },
             frontmostAppProvider: { [unowned self] in self.frontmostApp },
-            windowTitleProvider: { [unowned self] in self.windowTitle }
+            windowTitleProvider: { [unowned self] in self.windowTitle },
+            matchPromptHandler: { [unowned self] task, appName, title in
+                self.promptedTasks.append((task.id, appName, title))
+            }
         )
     }
 
@@ -163,6 +168,7 @@ final class AutoTrackingServiceTests: XCTestCase {
 
         service.isWindowTitleTrackingEnabled = true
         service.isAutoLogMatchedTasksEnabled = true
+        service.autoMatchMode = .autoStart
         windowTitle = "After Effects — Client_Reel_v2.aep"
         service.isEnabled = true
 
@@ -198,6 +204,7 @@ final class AutoTrackingServiceTests: XCTestCase {
 
         service.isWindowTitleTrackingEnabled = true
         service.isAutoLogMatchedTasksEnabled = true
+        service.autoMatchMode = .autoStart
 
         // Window title contains project name "ZeroIn" -> prefers Today task in that project
         frontmostApp = ("Xcode", "com.apple.dt.Xcode")
@@ -217,5 +224,41 @@ final class AutoTrackingServiceTests: XCTestCase {
 
         XCTAssertEqual(service.autoStartedTask?.id, todayTask.id)
         XCTAssertTrue(engine.isRunning(todayTask))
+    }
+
+    func testNotifyAndTapToStartAutoMatchedTask() throws {
+        let engine = TimerEngine(
+            modelContext: context,
+            notificationService: NotificationService.shared,
+            userDefaults: defaults,
+            dateProvider: { [unowned self] in self.currentDate }
+        )
+        service.timerEngine = engine
+
+        let task = try XCTUnwrap(engine.createTask(rawInput: "Client Reel"))
+        task.autoMatchKeyword = "Client_Reel"
+        try context.save()
+
+        service.isWindowTitleTrackingEnabled = true
+        service.isAutoLogMatchedTasksEnabled = true
+        XCTAssertEqual(service.autoMatchMode, .askWithNotification)
+
+        windowTitle = "After Effects — Client_Reel.aep"
+        service.isEnabled = true
+
+        // Prompts once and does not auto-start yet
+        XCTAssertEqual(promptedTasks.count, 1)
+        XCTAssertEqual(promptedTasks.first?.taskID, task.id)
+        XCTAssertFalse(engine.isRunning(task))
+
+        // Polling again within cooldown does not spam notifications
+        currentDate = currentDate.addingTimeInterval(10)
+        service.checkIdleState()
+        XCTAssertEqual(promptedTasks.count, 1)
+
+        // Tapping notification starts live tracking on the task
+        service.startAutoMatchedTaskFromNotification(taskID: task.id)
+        XCTAssertTrue(engine.isRunning(task))
+        XCTAssertEqual(service.autoStartedTask?.id, task.id)
     }
 }
