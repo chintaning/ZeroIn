@@ -262,7 +262,7 @@ struct MenuBarPopoverView: View {
                 let elapsed = autoTrackingService.activeSession?.elapsedDuration(at: autoTrackingService.currentTime) ?? 0
                 return "Auto: \(appName) · \(TimeFormatting.formatCompact(elapsed))"
             case .autoLoggingTask(let taskTitle):
-                let elapsed = autoTrackingService.activeAutoMatchedSession?.elapsedDuration(at: autoTrackingService.currentTime) ?? 0
+                let elapsed = autoTrackingService.autoStartedTask?.totalDuration(at: timerEngine.currentTime) ?? 0
                 return "Auto-logging: \(taskTitle) · \(TimeFormatting.formatCompact(elapsed))"
             }
         }()

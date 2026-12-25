@@ -166,7 +166,8 @@ final class AutoTrackingServiceTests: XCTestCase {
         windowTitle = "After Effects — Client_Reel_v2.aep"
         service.isEnabled = true
 
-        XCTAssertEqual(service.activeAutoMatchedTask?.id, task.id)
+        XCTAssertEqual(service.autoStartedTask?.id, task.id)
+        XCTAssertTrue(engine.isRunning(task))
         XCTAssertNil(service.activeSession)
 
         // Advance 2 minutes and switch to an unmatched window title
@@ -174,7 +175,8 @@ final class AutoTrackingServiceTests: XCTestCase {
         windowTitle = "Untitled Project"
         service.checkIdleState()
 
-        XCTAssertNil(service.activeAutoMatchedTask)
+        XCTAssertNil(service.autoStartedTask)
+        XCTAssertFalse(engine.isRunning(task))
         XCTAssertEqual(service.activeSession?.windowTitle, "Untitled Project")
         XCTAssertEqual(task.sessions.count, 1)
         XCTAssertEqual(task.totalDuration(), 120, accuracy: 0.1)

@@ -40,9 +40,8 @@ final class AutoTrackingService {
 
     /// Current open app session in SwiftData (nil when off, paused, idle, excluded, or auto-logging a task).
     private(set) var activeSession: AppUsageSession?
-    /// Current open task session created automatically via window-title matching.
-    private(set) var activeAutoMatchedSession: TimeSession?
-    private(set) var activeAutoMatchedTask: TaskItem?
+    /// Task whose `TimerEngine` timer was started automatically via window-title matching.
+    private(set) var autoStartedTask: TaskItem?
     /// Live clock updated every second while actively tracking so UI durations stay fresh.
     private(set) var currentTime: Date
 
@@ -187,13 +186,13 @@ final class AutoTrackingService {
         guard isEnabled else { return .off }
         if isManuallyPaused || isSystemPaused { return .paused }
         if isIdlePaused { return .idle }
-        if let task = activeAutoMatchedTask { return .autoLoggingTask(taskTitle: task.title) }
+        if let task = autoStartedTask { return .autoLoggingTask(taskTitle: task.title) }
         if let activeSession { return .tracking(appName: activeSession.appName) }
         return .paused
     }
 
     var isActivelyRecording: Bool {
-        isEnabled && !isManuallyPaused && !isIdlePaused && !isSystemPaused && (activeSession != nil || activeAutoMatchedSession != nil)
+        isEnabled && !isManuallyPaused && !isIdlePaused && !isSystemPaused && (activeSession != nil || autoStartedTask != nil)
     }
 
     func refreshAccessibilityStatus() {
@@ -294,7 +293,7 @@ final class AutoTrackingService {
                 if isWindowTitleTrackingEnabled, let front = frontmostAppProvider() {
                     evaluateContext(appName: front.appName, bundleID: front.bundleID, at: now)
                 }
-                if activeSession != nil || activeAutoMatchedSession != nil {
+                if activeSession != nil || autoStartedTask != nil {
                     saveHeartbeat(now)
                 }
             }
@@ -447,21 +446,17 @@ final class AutoTrackingService {
            let matchedTask = findMatchingTask(for: title) {
             closeActiveSession(at: now)
 
-            if activeAutoMatchedTask?.id == matchedTask.id, activeAutoMatchedSession != nil {
+            if autoStartedTask?.id == matchedTask.id {
                 return
             }
 
             closeActiveAutoMatchedSession(at: now)
 
-            // Do not create a duplicate session if the user already pressed Play manually on this task.
+            // Start the task's actual TimerEngine timer so the Menu Bar pill lights up too.
             if timerEngine?.isRunning(matchedTask) != true {
-                let taskSession = TimeSession(startTime: now, endTime: nil, duration: 0, task: matchedTask)
-                modelContext.insert(taskSession)
-                matchedTask.sessions.append(taskSession)
-                activeAutoMatchedSession = taskSession
-                activeAutoMatchedTask = matchedTask
+                timerEngine?.play(task: matchedTask)
+                autoStartedTask = matchedTask
                 saveHeartbeat(now)
-                saveContext()
             }
             return
         }
@@ -505,21 +500,11 @@ final class AutoTrackingService {
     }
 
     private func closeActiveAutoMatchedSession(at endTime: Date) {
-        guard let session = activeAutoMatchedSession else {
-            activeAutoMatchedTask = nil
-            return
+        guard let task = autoStartedTask else { return }
+        if timerEngine?.isRunning(task) == true {
+            timerEngine?.pause(task: task)
         }
-        let safeEnd = max(session.startTime, endTime)
-        let duration = safeEnd.timeIntervalSince(session.startTime)
-        if duration < 15 {
-            modelContext.delete(session)
-        } else {
-            session.endTime = safeEnd
-            session.duration = duration
-        }
-        activeAutoMatchedSession = nil
-        activeAutoMatchedTask = nil
-        saveContext()
+        autoStartedTask = nil
     }
 
     private func beginSessionForFrontmostApp() {
