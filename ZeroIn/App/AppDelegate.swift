@@ -6,6 +6,7 @@ import UserNotifications
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     weak var timerEngine: TimerEngine?
+    weak var autoTrackingService: AutoTrackingService?
     private(set) var menuBarController: MenuBarController?
     private(set) var spotlightController: QuickAddSpotlightController?
 
@@ -58,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func applicationWillTerminate(_ notification: Notification) {
         HotKeyService.shared.unregister()
         timerEngine?.pause()
+        autoTrackingService?.handleAppWillTerminate()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -66,18 +68,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func configureMenuBar(
         timerEngine: TimerEngine,
+        autoTrackingService: AutoTrackingService,
         themeManager: ThemeManager,
         modelContainer: ModelContainer,
         openMainWindow: @escaping () -> Void,
         openSettings: @escaping () -> Void
     ) {
         self.timerEngine = timerEngine
+        self.autoTrackingService = autoTrackingService
         if let menuBarController {
             menuBarController.openMainWindow = openMainWindow
             menuBarController.openSettings = openSettings
         } else {
             menuBarController = MenuBarController(
                 timerEngine: timerEngine,
+                autoTrackingService: autoTrackingService,
                 themeManager: themeManager,
                 modelContainer: modelContainer,
                 openMainWindow: openMainWindow,

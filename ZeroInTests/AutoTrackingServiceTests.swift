@@ -1,0 +1,147 @@
+import Foundation
+import SwiftData
+import XCTest
+@testable import ZeroIn
+
+@MainActor
+final class AutoTrackingServiceTests: XCTestCase {
+    private var controller: PersistenceController!
+    private var context: ModelContext!
+    private var defaults: UserDefaults!
+    private var suiteName: String!
+    private var currentDate: Date!
+    private var idleSeconds: TimeInterval!
+    private var frontmostApp: (appName: String, bundleID: String)?
+    private var service: AutoTrackingService!
+
+    override func setUpWithError() throws {
+        controller = PersistenceController.inMemory()
+        context = controller.container.mainContext
+        suiteName = "zeroin.tests.autoTracking.\(UUID().uuidString)"
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        currentDate = Date(timeIntervalSince1970: 1_760_000_000)
+        idleSeconds = 0
+        frontmostApp = ("After Effects", "com.adobe.AfterEffects")
+
+        service = AutoTrackingService(
+            modelContext: context,
+            userDefaults: defaults,
+            dateProvider: { [unowned self] in self.currentDate },
+            idleSecondsProvider: { [unowned self] in self.idleSeconds },
+            frontmostAppProvider: { [unowned self] in self.frontmostApp }
+        )
+    }
+
+    override func tearDownWithError() throws {
+        service.handleAppWillTerminate()
+        defaults.removePersistentDomain(forName: suiteName)
+        service = nil
+        defaults = nil
+        context = nil
+        controller = nil
+    }
+
+    func testDisabledByDefaultAndAppSwitchingRecordsSeparateSessions() throws {
+        XCTAssertFalse(service.isEnabled)
+        XCTAssertNil(service.activeSession)
+
+        service.isEnabled = true
+        XCTAssertEqual(service.activeSession?.appName, "After Effects")
+
+        currentDate = currentDate.addingTimeInterval(300)
+        service.handleAppActivated(appName: "Google Chrome", bundleID: "com.google.Chrome")
+        XCTAssertEqual(service.activeSession?.appName, "Google Chrome")
+
+        currentDate = currentDate.addingTimeInterval(120)
+        service.isEnabled = false
+        XCTAssertNil(service.activeSession)
+
+        let sessions = try context.fetch(FetchDescriptor<AppUsageSession>(sortBy: [SortDescriptor(\.startTime)]))
+        XCTAssertEqual(sessions.count, 2)
+        XCTAssertEqual(sessions[0].appName, "After Effects")
+        XCTAssertEqual(sessions[0].elapsedDuration(), 300, accuracy: 0.1)
+        XCTAssertEqual(sessions[1].appName, "Google Chrome")
+        XCTAssertEqual(sessions[1].elapsedDuration(), 120, accuracy: 0.1)
+    }
+
+    func testIdleCutoffEndsSessionAtLastInputAndResumesWhenInputReturns() throws {
+        service.idleLimitMinutes = 5
+        service.isEnabled = true
+        let start = currentDate!
+
+        // Advance 8 minutes, with 5 minutes of idle (so last input was at +3m)
+        currentDate = start.addingTimeInterval(480)
+        idleSeconds = 300
+        service.checkIdleState()
+
+        XCTAssertTrue(service.isIdlePaused)
+        XCTAssertNil(service.activeSession)
+
+        let sessionsAfterIdle = try context.fetch(FetchDescriptor<AppUsageSession>())
+        XCTAssertEqual(sessionsAfterIdle.count, 1)
+        XCTAssertEqual(sessionsAfterIdle[0].endTime, start.addingTimeInterval(180))
+        XCTAssertEqual(sessionsAfterIdle[0].elapsedDuration(), 180, accuracy: 0.1)
+
+        // Input returns
+        currentDate = start.addingTimeInterval(600)
+        idleSeconds = 1
+        service.checkIdleState()
+
+        XCTAssertFalse(service.isIdlePaused)
+        XCTAssertEqual(service.activeSession?.appName, "After Effects")
+    }
+
+    func testSleepPauseExcludedAppsAndDelete() throws {
+        service.isEnabled = true
+        currentDate = currentDate.addingTimeInterval(60)
+        service.handleSystemSleepOrLock()
+        XCTAssertNil(service.activeSession)
+
+        currentDate = currentDate.addingTimeInterval(120)
+        service.handleSystemUnlock()
+        XCTAssertEqual(service.activeSession?.appName, "After Effects")
+
+        service.excludeApp(bundleID: "com.google.Chrome", appName: "Google Chrome")
+        currentDate = currentDate.addingTimeInterval(60)
+        service.handleAppActivated(appName: "Google Chrome", bundleID: "com.google.Chrome")
+        XCTAssertNil(service.activeSession)
+
+        service.deleteAllSessions(on: currentDate)
+        let remaining = try context.fetch(FetchDescriptor<AppUsageSession>())
+        XCTAssertTrue(remaining.isEmpty)
+    }
+
+    func testOneClickAssignToTaskRespectsToggleAndPreventsDoubleAssign() throws {
+        let engine = TimerEngine(
+            modelContext: context,
+            notificationService: NotificationService.shared,
+            userDefaults: defaults,
+            dateProvider: { [unowned self] in self.currentDate }
+        )
+        let task = try XCTUnwrap(engine.createTask(rawInput: "Client Edit"))
+
+        service.isEnabled = true
+        currentDate = currentDate.addingTimeInterval(600)
+        service.isEnabled = false
+
+        let fetched = try context.fetch(FetchDescriptor<AppUsageSession>())
+        let session = try XCTUnwrap(fetched.first)
+
+        // When feature is disabled, assign is a no-op
+        service.isAssignToTaskEnabled = false
+        service.assignSession(session, to: task, timerEngine: engine)
+        XCTAssertFalse(session.isAssigned)
+        XCTAssertEqual(task.sessions.count, 0)
+
+        // When enabled, 1-click assign creates a manual TimeSession and marks assigned
+        service.isAssignToTaskEnabled = true
+        service.assignSession(session, to: task, timerEngine: engine)
+        XCTAssertTrue(session.isAssigned)
+        XCTAssertEqual(task.sessions.count, 1)
+        XCTAssertEqual(task.totalDuration(), 600, accuracy: 0.1)
+
+        // Second assign is prevented
+        service.assignSession(session, to: task, timerEngine: engine)
+        XCTAssertEqual(task.sessions.count, 1)
+    }
+}

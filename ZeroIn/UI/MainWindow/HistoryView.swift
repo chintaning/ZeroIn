@@ -21,6 +21,7 @@ enum HistoryProjectFilter: Hashable {
 enum HistoryViewMode: String, CaseIterable, Identifiable {
     case sessions = "Sessions Log"
     case tasks = "Tasks Archive"
+    case appActivity = "App Activity"
 
     var id: String { rawValue }
 }
@@ -173,17 +174,36 @@ struct HistoryView: View {
     var body: some View {
         VStack(spacing: 0) {
             customTopBar
-            filterHeader
-            Divider()
-                .opacity(0.45)
-            summaryCards
-            Divider()
-                .opacity(0.45)
+            if viewMode != .appActivity {
+                filterHeader
+                Divider()
+                    .opacity(0.45)
+                summaryCards
+                Divider()
+                    .opacity(0.45)
+            } else {
+                HStack {
+                    Picker("View", selection: $viewMode) {
+                        ForEach(HistoryViewMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 340)
+                    Spacer()
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                Divider()
+                    .opacity(0.45)
+            }
 
             if viewMode == .sessions {
                 sessionsListView
-            } else {
+            } else if viewMode == .tasks {
                 tasksArchiveView
+            } else {
+                AppActivityView()
             }
         }
         .sheet(item: $editingSession) { session in

@@ -1,0 +1,354 @@
+import SwiftData
+import SwiftUI
+
+/// Displays automatic app-usage totals and session timeline for a selected day (default Today),
+/// with delete-session, clear-day, exclude-app, and optional 1-click assign-to-task actions.
+struct AppActivityView: View {
+    @Environment(TimerEngine.self) private var timerEngine
+    @Environment(AutoTrackingService.self) private var autoTrackingService
+    @Environment(ThemeManager.self) private var themeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    @Query(sort: [SortDescriptor(\AppUsageSession.startTime, order: .reverse)])
+    private var allAppSessions: [AppUsageSession]
+
+    @Query(
+        filter: #Predicate<TaskItem> { !$0.isCompleted && !$0.isArchived },
+        sort: [SortDescriptor(\TaskItem.sortOrder), SortDescriptor(\TaskItem.createdAt)]
+    )
+    private var activeTasks: [TaskItem]
+
+    @State private var selectedDay: Date = Calendar.current.startOfDay(for: .now)
+    @State private var showClearDayConfirmation = false
+
+    private var calendar: Calendar { Calendar.current }
+
+    private var daySessions: [AppUsageSession] {
+        let start = calendar.startOfDay(for: selectedDay)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+        return allAppSessions
+            .filter { $0.startTime >= start && $0.startTime < end }
+            .sorted { $0.startTime > $1.startTime }
+    }
+
+    private var totalDayDuration: TimeInterval {
+        let now = autoTrackingService.currentTime
+        return daySessions.reduce(0) { $0 + $1.elapsedDuration(at: $1.isRunning ? now : .now) }
+    }
+
+    private var appTotals: [(bundleID: String, appName: String, duration: TimeInterval, sessionCount: Int)] {
+        let now = autoTrackingService.currentTime
+        let grouped = Dictionary(grouping: daySessions, by: \.bundleID)
+        return grouped.map { bundleID, sessions in
+            let name = sessions.first?.appName ?? bundleID
+            let total = sessions.reduce(0) { $0 + $1.elapsedDuration(at: $1.isRunning ? now : .now) }
+            return (bundleID: bundleID, appName: name, duration: total, sessionCount: sessions.count)
+        }
+        .sorted { $0.duration > $1.duration }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                topControlsBar
+
+                if daySessions.isEmpty {
+                    emptyState
+                } else {
+                    perAppTotalsSection
+                    timelineSection
+                }
+            }
+            .padding(18)
+            .padding(.bottom, timerEngine.activeTask != nil ? 72 : 16)
+        }
+        .confirmationDialog(
+            "Clear App Activity for \(selectedDay.formatted(.dateTime.month(.abbreviated).day()))?",
+            isPresented: $showClearDayConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Clear Day", role: .destructive) {
+                autoTrackingService.deleteAllSessions(on: selectedDay, calendar: calendar)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will permanently remove all auto-tracked app sessions for this day.")
+        }
+    }
+
+    private var topControlsBar: some View {
+        HStack(spacing: 10) {
+            // Day navigation pill
+            HStack(spacing: 0) {
+                Button {
+                    selectedDay = calendar.date(byAdding: .day, value: -1, to: selectedDay) ?? selectedDay
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Rectangle().fill(ZeroInUI.hairlineBorder).frame(width: 1, height: 14)
+
+                Button {
+                    selectedDay = calendar.startOfDay(for: .now)
+                } label: {
+                    Text(calendar.isDateInToday(selectedDay) ? "Today" : selectedDay.formatted(.dateTime.month(.abbreviated).day()))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 12)
+                        .frame(height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Rectangle().fill(ZeroInUI.hairlineBorder).frame(width: 1, height: 14)
+
+                Button {
+                    selectedDay = calendar.date(byAdding: .day, value: 1, to: selectedDay) ?? selectedDay
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+
+            if totalDayDuration > 0 {
+                Text("Total: \(TimeFormatting.formatCompact(totalDayDuration))")
+                    .font(.caption.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.primary.opacity(0.08)))
+            }
+
+            Spacer()
+
+            // Quick Auto-Tracking status / toggle
+            Button {
+                if autoTrackingService.isEnabled {
+                    autoTrackingService.togglePause()
+                } else {
+                    autoTrackingService.isEnabled = true
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(autoTrackingService.isActivelyRecording ? Color.primary : Color.secondary.opacity(0.4))
+                        .frame(width: 6, height: 6)
+                    Text(statusButtonLabel)
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5.5)
+                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+
+            if !daySessions.isEmpty {
+                Button(role: .destructive) {
+                    showClearDayConfirmation = true
+                } label: {
+                    Text("Clear Day")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.red.opacity(0.85))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5.5)
+                        .background(Capsule().fill(Color.red.opacity(0.08)))
+                        .overlay(Capsule().strokeBorder(Color.red.opacity(0.20), lineWidth: 1))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var statusButtonLabel: String {
+        switch autoTrackingService.state {
+        case .off: return "Enable Auto Tracking"
+        case .paused: return "Auto Paused · Resume"
+        case .idle: return "Auto Idle"
+        case .tracking(let appName): return "Tracking: \(appName)"
+        }
+    }
+
+    private var perAppTotalsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("TIME BY APP")
+                .font(.system(size: 10.5, weight: .bold))
+                .tracking(0.8)
+                .foregroundStyle(.secondary)
+
+            VStack(spacing: 8) {
+                let maxDuration = max(appTotals.first?.duration ?? 1, 1)
+                ForEach(appTotals, id: \.bundleID) { item in
+                    let ratio = min(1, max(0.03, item.duration / maxDuration))
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(item.appName)
+                                    .font(.callout.weight(.semibold))
+                                Text("· \(item.sessionCount) \(item.sessionCount == 1 ? "session" : "sessions")")
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiary)
+                                Spacer()
+                                Text(TimeFormatting.formatCompact(item.duration))
+                                    .font(.callout.monospacedDigit().weight(.semibold))
+                            }
+
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Color.primary.opacity(0.07))
+                                    Capsule().fill(Color.primary.opacity(0.75))
+                                        .frame(width: geo.size.width * ratio)
+                                }
+                            }
+                            .frame(height: 6)
+                        }
+
+                        if !autoTrackingService.isExcluded(bundleID: item.bundleID) {
+                            Button {
+                                autoTrackingService.excludeApp(bundleID: item.bundleID, appName: item.appName)
+                            } label: {
+                                Text("Exclude")
+                                    .font(.system(size: 10.5, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Capsule().fill(Color.primary.opacity(0.06)))
+                            }
+                            .buttonStyle(.plain)
+                            .help("Stop tracking \(item.appName)")
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ZeroInUI.bentoSurface(for: colorScheme)))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                }
+            }
+        }
+    }
+
+    private var timelineSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("SESSION TIMELINE")
+                .font(.system(size: 10.5, weight: .bold))
+                .tracking(0.8)
+                .foregroundStyle(.secondary)
+
+            LazyVStack(spacing: 6) {
+                ForEach(daySessions) { session in
+                    let duration = session.elapsedDuration(at: session.isRunning ? autoTrackingService.currentTime : .now)
+                    HStack(spacing: 10) {
+                        Circle()
+                            .fill(session.isRunning ? Color.primary : Color.secondary.opacity(0.45))
+                            .frame(width: 6.5, height: 6.5)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(session.appName)
+                                .font(.callout.weight(.medium))
+
+                            HStack(spacing: 4) {
+                                Text(session.startTime.formatted(date: .omitted, time: .shortened))
+                                Text("→")
+                                Text(session.endTime?.formatted(date: .omitted, time: .shortened) ?? "Now")
+                            }
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        Text(TimeFormatting.formatCompact(duration))
+                            .font(.caption.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(.primary)
+
+                        if autoTrackingService.isAssignToTaskEnabled {
+                            if session.isAssigned {
+                                Text("Assigned")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3.5)
+                                    .background(Capsule().fill(Color.primary.opacity(0.06)))
+                            } else if !session.isRunning && !activeTasks.isEmpty {
+                                Menu {
+                                    ForEach(activeTasks) { task in
+                                        Button {
+                                            autoTrackingService.assignSession(session, to: task, timerEngine: timerEngine)
+                                        } label: {
+                                            if let project = task.project {
+                                                Text("\(task.title) (\(project.name))")
+                                            } else {
+                                                Text(task.title)
+                                            }
+                                        }
+                                    }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "plus.circle")
+                                            .font(.system(size: 10, weight: .semibold))
+                                        Text("Assign")
+                                            .font(.system(size: 10.5, weight: .semibold))
+                                    }
+                                    .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3.5)
+                                    .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+                                }
+                                .menuStyle(.button)
+                                .buttonStyle(.plain)
+                                .menuIndicator(.hidden)
+                                .fixedSize()
+                            }
+                        }
+
+                        Button(role: .destructive) {
+                            autoTrackingService.deleteSession(session)
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 24, height: 24)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Delete session")
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                }
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "macwindow")
+                .font(.title)
+                .foregroundStyle(.tertiary)
+            Text("No app activity recorded")
+                .font(.headline)
+            Text(autoTrackingService.isEnabled
+                 ? "Switch between apps to record automatic sessions."
+                 : "Auto tracking is off by default. Enable it above or in Settings.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 48)
+    }
+}

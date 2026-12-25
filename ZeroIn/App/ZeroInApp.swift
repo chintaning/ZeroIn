@@ -9,6 +9,7 @@ struct ZeroInApp: App {
 
     private let persistenceController: PersistenceController
     @State private var timerEngine: TimerEngine
+    @State private var autoTrackingService: AutoTrackingService
     @State private var themeManager = ThemeManager.shared
     @State private var updateService = UpdateService.shared
 
@@ -23,12 +24,17 @@ struct ZeroInApp: App {
         engine.recoverOrphanSessionsIfNeeded()
         engine.archiveStaleTasksIfNeeded()
         _timerEngine = State(initialValue: engine)
+
+        let autoTracker = AutoTrackingService(modelContext: controller.container.mainContext)
+        autoTracker.startIfEnabled()
+        _autoTrackingService = State(initialValue: autoTracker)
     }
 
     var body: some Scene {
         Window("ZeroIn", id: "main") {
             MainWindowView()
                 .environment(timerEngine)
+                .environment(autoTrackingService)
                 .environment(themeManager)
                 .environment(updateService)
                 .modelContainer(persistenceController.container)
@@ -43,6 +49,7 @@ struct ZeroInApp: App {
                     themeManager.applySystemWindowAppearance()
                     appDelegate.configureMenuBar(
                         timerEngine: timerEngine,
+                        autoTrackingService: autoTrackingService,
                         themeManager: themeManager,
                         modelContainer: persistenceController.container,
                         openMainWindow: openMainWindow,
@@ -76,6 +83,7 @@ struct ZeroInApp: App {
         Settings {
             SettingsView()
                 .environment(timerEngine)
+                .environment(autoTrackingService)
                 .environment(themeManager)
                 .environment(updateService)
                 .preferredColorScheme(themeManager.appearanceMode.colorScheme)

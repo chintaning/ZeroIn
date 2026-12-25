@@ -1,0 +1,450 @@
+import AppKit
+import CoreGraphics
+import Foundation
+import Observation
+import SwiftData
+
+/// Represents the current state of automatic app tracking for UI badges.
+enum AutoTrackingState: Equatable {
+    case off
+    case paused
+    case idle
+    case tracking(appName: String)
+}
+
+/// Automatically records which macOS app is active and for how long,
+/// pausing on idle, sleep, screen lock, or manual pause.
+@Observable
+@MainActor
+final class AutoTrackingService {
+    private enum Key {
+        static let isEnabled = "zeroin.autoTracking.isEnabled"
+        static let idleLimitMinutes = "zeroin.autoTracking.idleLimitMinutes"
+        static let isAssignToTaskEnabled = "zeroin.autoTracking.isAssignToTaskEnabled"
+        static let excludedApps = "zeroin.autoTracking.excludedApps"
+        static let lastHeartbeat = "zeroin.autoTracking.lastHeartbeat"
+    }
+
+    private let modelContext: ModelContext
+    private let userDefaults: UserDefaults
+    private let dateProvider: () -> Date
+    private let idleSecondsProvider: () -> TimeInterval
+    private let frontmostAppProvider: () -> (appName: String, bundleID: String)?
+
+    /// Current open session in SwiftData (nil when off, paused, idle, or in an excluded app).
+    private(set) var activeSession: AppUsageSession?
+    /// Live clock updated every second while actively tracking so UI durations stay fresh.
+    private(set) var currentTime: Date
+
+    /// Master switch (OFF by default).
+    var isEnabled: Bool {
+        didSet {
+            userDefaults.set(isEnabled, forKey: Key.isEnabled)
+            if isEnabled {
+                isManuallyPaused = false
+                isIdlePaused = false
+                isSystemPaused = false
+                startMonitoring()
+                beginSessionForFrontmostApp()
+            } else {
+                isManuallyPaused = false
+                isIdlePaused = false
+                isSystemPaused = false
+                stopMonitoring()
+                closeActiveSession(at: dateProvider())
+            }
+        }
+    }
+
+    /// True when the user clicked the one-click Pause button in the menu bar.
+    var isManuallyPaused: Bool = false {
+        didSet {
+            guard isEnabled else { return }
+            if isManuallyPaused {
+                closeActiveSession(at: dateProvider())
+            } else if !isIdlePaused && !isSystemPaused {
+                beginSessionForFrontmostApp()
+            }
+        }
+    }
+
+    /// True when tracking paused automatically due to no keyboard/mouse input.
+    private(set) var isIdlePaused: Bool = false
+    /// True when tracking paused automatically due to Mac sleep or screen lock.
+    private(set) var isSystemPaused: Bool = false
+
+    /// Minutes of no input before closing the active session (default 5 minutes).
+    var idleLimitMinutes: Int {
+        didSet {
+            let clamped = max(1, min(60, idleLimitMinutes))
+            if clamped != idleLimitMinutes {
+                idleLimitMinutes = clamped
+                return
+            }
+            userDefaults.set(clamped, forKey: Key.idleLimitMinutes)
+        }
+    }
+
+    /// Lets the user turn the "1-Click Assign to Task" feature on or off in Settings.
+    var isAssignToTaskEnabled: Bool {
+        didSet {
+            userDefaults.set(isAssignToTaskEnabled, forKey: Key.isAssignToTaskEnabled)
+        }
+    }
+
+    /// Map of `[bundleID: appName]` for apps the user chose not to track.
+    private(set) var excludedApps: [String: String] {
+        didSet {
+            userDefaults.set(excludedApps, forKey: Key.excludedApps)
+        }
+    }
+
+    private var tickTimer: Timer?
+    private var appActivateObserver: NSObjectProtocol?
+    private var sleepObserver: NSObjectProtocol?
+    private var screenLockObserver: NSObjectProtocol?
+    private var screenUnlockObserver: NSObjectProtocol?
+    private var terminateObserver: NSObjectProtocol?
+
+    init(
+        modelContext: ModelContext,
+        userDefaults: UserDefaults = .standard,
+        dateProvider: @escaping () -> Date = { .now },
+        idleSecondsProvider: @escaping () -> TimeInterval = {
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .null)
+        },
+        frontmostAppProvider: @escaping () -> (appName: String, bundleID: String)? = {
+            guard let app = NSWorkspace.shared.frontmostApplication,
+                  let bundleID = app.bundleIdentifier else {
+                return nil
+            }
+            let name = app.localizedName ?? bundleID
+            return (name, bundleID)
+        }
+    ) {
+        self.modelContext = modelContext
+        self.userDefaults = userDefaults
+        self.dateProvider = dateProvider
+        self.idleSecondsProvider = idleSecondsProvider
+        self.frontmostAppProvider = frontmostAppProvider
+        self.currentTime = dateProvider()
+
+        self.isEnabled = userDefaults.bool(forKey: Key.isEnabled)
+        let savedIdle = userDefaults.integer(forKey: Key.idleLimitMinutes)
+        self.idleLimitMinutes = savedIdle > 0 ? max(1, min(60, savedIdle)) : 5
+        if userDefaults.object(forKey: Key.isAssignToTaskEnabled) == nil {
+            self.isAssignToTaskEnabled = true
+        } else {
+            self.isAssignToTaskEnabled = userDefaults.bool(forKey: Key.isAssignToTaskEnabled)
+        }
+        self.excludedApps = (userDefaults.dictionary(forKey: Key.excludedApps) as? [String: String]) ?? [:]
+    }
+
+    var state: AutoTrackingState {
+        guard isEnabled else { return .off }
+        if isManuallyPaused || isSystemPaused { return .paused }
+        if isIdlePaused { return .idle }
+        if let activeSession { return .tracking(appName: activeSession.appName) }
+        return .paused
+    }
+
+    var isActivelyRecording: Bool {
+        isEnabled && !isManuallyPaused && !isIdlePaused && !isSystemPaused && activeSession != nil
+    }
+
+    /// Call once on app launch to close any sessions left open if ZeroIn quit unexpectedly,
+    /// and start monitoring if Auto Tracking is enabled.
+    func startIfEnabled() {
+        recoverOrphanSessionsIfNeeded()
+        if isEnabled {
+            startMonitoring()
+            beginSessionForFrontmostApp()
+        }
+    }
+
+    func togglePause() {
+        guard isEnabled else { return }
+        isManuallyPaused.toggle()
+    }
+
+    func isExcluded(bundleID: String) -> Bool {
+        excludedApps[bundleID] != nil
+    }
+
+    func excludeApp(bundleID: String, appName: String) {
+        excludedApps[bundleID] = appName
+        if activeSession?.bundleID == bundleID {
+            closeActiveSession(at: dateProvider())
+        }
+    }
+
+    func includeApp(bundleID: String) {
+        excludedApps.removeValue(forKey: bundleID)
+        if isEnabled && !isManuallyPaused && !isIdlePaused && !isSystemPaused {
+            if activeSession == nil, let front = frontmostAppProvider(), front.bundleID == bundleID {
+                handleAppActivated(appName: front.appName, bundleID: front.bundleID)
+            }
+        }
+    }
+
+    /// Closes any leftover open `AppUsageSession` from a previous app run.
+    func recoverOrphanSessionsIfNeeded() {
+        let descriptor = FetchDescriptor<AppUsageSession>(
+            predicate: #Predicate { $0.endTime == nil }
+        )
+        guard let orphans = try? modelContext.fetch(descriptor), !orphans.isEmpty else {
+            return
+        }
+
+        let heartbeatTimestamp = userDefaults.double(forKey: Key.lastHeartbeat)
+        let heartbeatDate = heartbeatTimestamp > 0
+            ? Date(timeIntervalSince1970: heartbeatTimestamp)
+            : dateProvider()
+
+        for session in orphans {
+            session.endTime = max(session.startTime, heartbeatDate)
+        }
+        saveContext()
+    }
+
+    /// Called when the user switches to a different app (or when tracking starts).
+    func handleAppActivated(appName: String, bundleID: String) {
+        guard isEnabled, !isManuallyPaused, !isIdlePaused, !isSystemPaused else { return }
+
+        let now = dateProvider()
+        currentTime = now
+
+        // If the same app is already open, keep the current session going.
+        if let activeSession, activeSession.bundleID == bundleID {
+            return
+        }
+
+        closeActiveSession(at: now)
+
+        // Skip apps the user excluded.
+        guard !isExcluded(bundleID: bundleID) else { return }
+
+        let newSession = AppUsageSession(
+            appName: appName,
+            bundleID: bundleID,
+            startTime: now,
+            endTime: nil
+        )
+        modelContext.insert(newSession)
+        activeSession = newSession
+        saveHeartbeat(now)
+        saveContext()
+    }
+
+    /// Checks keyboard/mouse idle time. Closes the active session at the last input time if idle,
+    /// and resumes when input returns.
+    func checkIdleState() {
+        guard isEnabled, !isManuallyPaused, !isSystemPaused else { return }
+
+        let now = dateProvider()
+        currentTime = now
+        let idleSeconds = idleSecondsProvider()
+        let threshold = TimeInterval(idleLimitMinutes * 60)
+
+        if !isIdlePaused {
+            if idleSeconds >= threshold {
+                // End the session at the last time the user actually touched the keyboard or mouse.
+                let lastInputTime = now.addingTimeInterval(-idleSeconds)
+                closeActiveSession(at: lastInputTime)
+                isIdlePaused = true
+            } else if activeSession != nil {
+                saveHeartbeat(now)
+            }
+        } else {
+            // Resume automatically as soon as input returns.
+            if idleSeconds < min(5, threshold) {
+                isIdlePaused = false
+                beginSessionForFrontmostApp()
+            }
+        }
+    }
+
+    func handleSystemSleepOrLock() {
+        guard isEnabled else { return }
+        isSystemPaused = true
+        closeActiveSession(at: dateProvider())
+    }
+
+    func handleSystemUnlock() {
+        guard isEnabled else { return }
+        isSystemPaused = false
+        isIdlePaused = false
+        if !isManuallyPaused {
+            beginSessionForFrontmostApp()
+        }
+    }
+
+    func handleAppWillTerminate() {
+        closeActiveSession(at: dateProvider())
+        stopMonitoring()
+    }
+
+    func deleteSession(_ session: AppUsageSession) {
+        if activeSession?.id == session.id {
+            activeSession = nil
+        }
+        modelContext.delete(session)
+        saveContext()
+    }
+
+    func deleteAllSessions(on day: Date, calendar: Calendar = .current) {
+        let start = calendar.startOfDay(for: day)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return }
+        let descriptor = FetchDescriptor<AppUsageSession>(
+            predicate: #Predicate { $0.startTime >= start && $0.startTime < end }
+        )
+        guard let sessions = try? modelContext.fetch(descriptor) else { return }
+        for session in sessions {
+            if activeSession?.id == session.id {
+                activeSession = nil
+            }
+            modelContext.delete(session)
+        }
+        saveContext()
+    }
+
+    /// Converts an automatic app session into a manual `TimeSession` on `task`,
+    /// and marks the app session as assigned so it isn't double-counted.
+    func assignSession(_ appSession: AppUsageSession, to task: TaskItem, timerEngine: TimerEngine) {
+        guard isAssignToTaskEnabled, !appSession.isAssigned else { return }
+        let effectiveEnd = appSession.endTime ?? dateProvider()
+        guard effectiveEnd > appSession.startTime else { return }
+
+        timerEngine.addManualSession(to: task, startTime: appSession.startTime, endTime: effectiveEnd)
+        appSession.assignedTaskID = task.id
+        saveContext()
+    }
+
+    // MARK: - Private Helpers
+
+    private func beginSessionForFrontmostApp() {
+        guard let front = frontmostAppProvider() else { return }
+        handleAppActivated(appName: front.appName, bundleID: front.bundleID)
+    }
+
+    private func closeActiveSession(at endTime: Date) {
+        guard let session = activeSession else { return }
+        let safeEnd = max(session.startTime, endTime)
+        if safeEnd.timeIntervalSince(session.startTime) < 1 {
+            // Discard sub-1-second accidental switch noise.
+            modelContext.delete(session)
+        } else {
+            session.endTime = safeEnd
+        }
+        activeSession = nil
+        saveContext()
+    }
+
+    private func saveHeartbeat(_ date: Date) {
+        userDefaults.set(date.timeIntervalSince1970, forKey: Key.lastHeartbeat)
+    }
+
+    private func saveContext() {
+        do {
+            try modelContext.save()
+        } catch {
+            assertionFailure("AutoTrackingService failed to save context: \(error)")
+        }
+    }
+
+    private func startMonitoring() {
+        stopMonitoring()
+
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        appActivateObserver = wsCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  let bundleID = app.bundleIdentifier else {
+                return
+            }
+            let name = app.localizedName ?? bundleID
+            Task { @MainActor [weak self] in
+                self?.handleAppActivated(appName: name, bundleID: bundleID)
+            }
+        }
+
+        sleepObserver = wsCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleSystemSleepOrLock()
+            }
+        }
+
+        let distCenter = DistributedNotificationCenter.default()
+        screenLockObserver = distCenter.addObserver(
+            forName: NSNotification.Name("com.apple.screenIsLocked"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleSystemSleepOrLock()
+            }
+        }
+
+        screenUnlockObserver = distCenter.addObserver(
+            forName: NSNotification.Name("com.apple.screenIsUnlocked"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleSystemUnlock()
+            }
+        }
+
+        terminateObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleAppWillTerminate()
+            }
+        }
+
+        tickTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.checkIdleState()
+            }
+        }
+    }
+
+    private func stopMonitoring() {
+        tickTimer?.invalidate()
+        tickTimer = nil
+
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        if let appActivateObserver {
+            wsCenter.removeObserver(appActivateObserver)
+            self.appActivateObserver = nil
+        }
+        if let sleepObserver {
+            wsCenter.removeObserver(sleepObserver)
+            self.sleepObserver = nil
+        }
+
+        let distCenter = DistributedNotificationCenter.default()
+        if let screenLockObserver {
+            distCenter.removeObserver(screenLockObserver)
+            self.screenLockObserver = nil
+        }
+        if let screenUnlockObserver {
+            distCenter.removeObserver(screenUnlockObserver)
+            self.screenUnlockObserver = nil
+        }
+        if let terminateObserver {
+            NotificationCenter.default.removeObserver(terminateObserver)
+            self.terminateObserver = nil
+        }
+    }
+}

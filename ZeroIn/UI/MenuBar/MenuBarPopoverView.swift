@@ -11,6 +11,7 @@ enum MenuBarTaskFilter: String, CaseIterable, Identifiable {
 
 struct MenuBarPopoverView: View {
     @Environment(TimerEngine.self) private var timerEngine
+    @Environment(AutoTrackingService.self) private var autoTrackingService
     @Environment(ThemeManager.self) private var themeManager
     @Environment(\.colorScheme) private var colorScheme
 
@@ -219,6 +220,12 @@ struct MenuBarPopoverView: View {
                 .transition(.opacity)
             }
 
+            if autoTrackingService.isEnabled {
+                autoTrackingStatusBar
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+            }
+
             if let activeTask = timerEngine.activeTask {
                 activeFocusHeroCard(for: activeTask)
                     .padding(.horizontal, 12)
@@ -241,6 +248,61 @@ struct MenuBarPopoverView: View {
         .onAppear {
             isQuickAddFocused = true
         }
+    }
+
+    private var autoTrackingStatusBar: some View {
+        let state = autoTrackingService.state
+        let isPaused = autoTrackingService.isManuallyPaused
+        let statusText: String = {
+            switch state {
+            case .off: return "Auto tracking off"
+            case .paused: return "Auto tracking paused"
+            case .idle: return "Auto tracking · Idle"
+            case .tracking(let appName):
+                let elapsed = autoTrackingService.activeSession?.elapsedDuration(at: autoTrackingService.currentTime) ?? 0
+                return "Auto: \(appName) · \(TimeFormatting.formatCompact(elapsed))"
+            }
+        }()
+
+        return HStack(spacing: 8) {
+            Circle()
+                .fill(autoTrackingService.isActivelyRecording ? Color.primary : Color.secondary.opacity(0.45))
+                .frame(width: 6, height: 6)
+
+            Text(statusText)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+
+            Spacer(minLength: 4)
+
+            Button {
+                autoTrackingService.togglePause()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: isPaused ? "play.fill" : "pause.fill")
+                        .font(.system(size: 9, weight: .bold))
+                    Text(isPaused ? "Resume" : "Pause")
+                        .font(.system(size: 10.5, weight: .semibold))
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3.5)
+                .background(Capsule().fill(Color.primary.opacity(0.08)))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(ZeroInUI.cardSurface(for: colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+        )
     }
 
     private func activeFocusHeroCard(for activeTask: TaskItem) -> some View {

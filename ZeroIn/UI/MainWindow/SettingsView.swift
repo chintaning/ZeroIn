@@ -3,6 +3,7 @@ import UserNotifications
 
 struct SettingsView: View {
     @Environment(TimerEngine.self) private var timerEngine
+    @Environment(AutoTrackingService.self) private var autoTrackingService
     @Environment(ThemeManager.self) private var themeManager
     @Environment(UpdateService.self) private var updateService
 
@@ -57,6 +58,49 @@ struct SettingsView: View {
                     in: 0...720,
                     step: 30
                 )
+            }
+
+            Section("Automatic App Tracking") {
+                Toggle("Auto tracking", isOn: autoTrackingEnabledBinding)
+
+                Stepper(
+                    "Idle cutoff: \(autoTrackingService.idleLimitMinutes) min",
+                    value: idleLimitBinding,
+                    in: 1...60,
+                    step: 1
+                )
+                .disabled(!autoTrackingService.isEnabled)
+
+                Toggle("1-Click Assign to Task", isOn: assignToTaskBinding)
+
+                let excluded = autoTrackingService.excludedApps.sorted { $0.value < $1.value }
+                if !excluded.isEmpty {
+                    ForEach(excluded, id: \.key) { bundleID, appName in
+                        HStack {
+                            Text(appName)
+                            Spacer()
+                            Button("Remove") {
+                                autoTrackingService.includeApp(bundleID: bundleID)
+                            }
+                            .buttonStyle(.plain)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                Menu("Exclude Running App...") {
+                    let running = NSWorkspace.shared.runningApplications
+                        .filter { $0.activationPolicy == .regular && $0.bundleIdentifier != nil }
+                        .sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
+                    ForEach(running, id: \.processIdentifier) { app in
+                        if let bundleID = app.bundleIdentifier, !autoTrackingService.isExcluded(bundleID: bundleID) {
+                            Button(app.localizedName ?? bundleID) {
+                                autoTrackingService.excludeApp(bundleID: bundleID, appName: app.localizedName ?? bundleID)
+                            }
+                        }
+                    }
+                }
             }
 
             Section("Global Hotkeys") {
@@ -199,6 +243,27 @@ struct SettingsView: View {
         Binding(
             get: { updateService.autoCheckEnabled },
             set: { updateService.autoCheckEnabled = $0 }
+        )
+    }
+
+    private var autoTrackingEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { autoTrackingService.isEnabled },
+            set: { autoTrackingService.isEnabled = $0 }
+        )
+    }
+
+    private var idleLimitBinding: Binding<Int> {
+        Binding(
+            get: { autoTrackingService.idleLimitMinutes },
+            set: { autoTrackingService.idleLimitMinutes = $0 }
+        )
+    }
+
+    private var assignToTaskBinding: Binding<Bool> {
+        Binding(
+            get: { autoTrackingService.isAssignToTaskEnabled },
+            set: { autoTrackingService.isAssignToTaskEnabled = $0 }
         )
     }
 

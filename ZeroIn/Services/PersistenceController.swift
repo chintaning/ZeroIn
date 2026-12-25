@@ -16,7 +16,8 @@ final class PersistenceController {
             Project.self,
             TaskItem.self,
             TimeSession.self,
-            SubtaskItem.self
+            SubtaskItem.self,
+            AppUsageSession.self
         ])
 
         let configuration = ModelConfiguration(

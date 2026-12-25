@@ -14,6 +14,7 @@ final class MenuBarController: NSObject {
     private let panel: MenuBarPanel
     private let hostingController: NSHostingController<AnyView>
     private let timerEngine: TimerEngine
+    private let autoTrackingService: AutoTrackingService
     private let themeManager: ThemeManager
     private let modelContainer: ModelContainer
 
@@ -25,12 +26,14 @@ final class MenuBarController: NSObject {
 
     init(
         timerEngine: TimerEngine,
+        autoTrackingService: AutoTrackingService,
         themeManager: ThemeManager,
         modelContainer: ModelContainer,
         openMainWindow: @escaping () -> Void,
         openSettings: @escaping () -> Void
     ) {
         self.timerEngine = timerEngine
+        self.autoTrackingService = autoTrackingService
         self.themeManager = themeManager
         self.modelContainer = modelContainer
         self.openMainWindow = openMainWindow
@@ -53,6 +56,7 @@ final class MenuBarController: NSObject {
                 openWindowHandler?()
             })
             .environment(timerEngine)
+            .environment(autoTrackingService)
             .environment(themeManager)
             .modelContainer(modelContainer)
         )
