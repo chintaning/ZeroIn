@@ -9,6 +9,8 @@ struct AppActivityView: View {
     @Environment(ThemeManager.self) private var themeManager
     @Environment(\.colorScheme) private var colorScheme
 
+    let searchText: String
+
     @Query(sort: [SortDescriptor(\AppUsageSession.startTime, order: .reverse)])
     private var allAppSessions: [AppUsageSession]
 
@@ -26,8 +28,15 @@ struct AppActivityView: View {
     private var daySessions: [AppUsageSession] {
         let start = calendar.startOfDay(for: selectedDay)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         return allAppSessions
-            .filter { $0.startTime >= start && $0.startTime < end }
+            .filter { session in
+                guard session.startTime >= start && session.startTime < end else { return false }
+                if !query.isEmpty {
+                    return session.appName.localizedCaseInsensitiveContains(query)
+                }
+                return true
+            }
             .sorted { $0.startTime > $1.startTime }
     }
 
@@ -48,20 +57,30 @@ struct AppActivityView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                topControlsBar
+        VStack(spacing: 0) {
+            topControlsBar
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
 
-                if daySessions.isEmpty {
-                    emptyState
-                } else {
-                    perAppTotalsSection
-                    timelineSection
+            Divider().opacity(0.35)
+
+            if daySessions.isEmpty {
+                emptyState
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                HStack(alignment: .top, spacing: 14) {
+                    perAppTotalsPanel
+                        .frame(width: 320)
+                        .frame(maxHeight: .infinity)
+
+                    timelinePanel
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .padding(16)
+                .padding(.bottom, timerEngine.activeTask != nil ? 64 : 0)
             }
-            .padding(18)
-            .padding(.bottom, timerEngine.activeTask != nil ? 72 : 16)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .confirmationDialog(
             "Clear App Activity for \(selectedDay.formatted(.dateTime.month(.abbreviated).day()))?",
             isPresented: $showClearDayConfirmation,
@@ -122,12 +141,11 @@ struct AppActivityView: View {
             .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
 
             if totalDayDuration > 0 {
-                Text("Total: \(TimeFormatting.formatCompact(totalDayDuration))")
-                    .font(.caption.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(Color.primary.opacity(0.08)))
+                HStack(spacing: 10) {
+                    statChip(label: "Total", value: TimeFormatting.formatCompact(totalDayDuration))
+                    statChip(label: "Apps", value: "\(appTotals.count)")
+                    statChip(label: "Sessions", value: "\(daySessions.count)")
+                }
             }
 
             Spacer()
@@ -140,16 +158,17 @@ struct AppActivityView: View {
                     autoTrackingService.isEnabled = true
                 }
             } label: {
-                HStack(spacing: 5) {
+                HStack(spacing: 6) {
                     Circle()
                         .fill(autoTrackingService.isActivelyRecording ? Color.primary : Color.secondary.opacity(0.4))
                         .frame(width: 6, height: 6)
                     Text(statusButtonLabel)
                         .font(.caption.weight(.semibold))
+                        .lineLimit(1)
                 }
                 .foregroundStyle(.primary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5.5)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
                 .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
                 .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
                 .contentShape(Capsule())
@@ -163,8 +182,8 @@ struct AppActivityView: View {
                     Text("Clear Day")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.red.opacity(0.85))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5.5)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
                         .background(Capsule().fill(Color.red.opacity(0.08)))
                         .overlay(Capsule().strokeBorder(Color.red.opacity(0.20), lineWidth: 1))
                         .contentShape(Capsule())
@@ -172,6 +191,20 @@ struct AppActivityView: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    private func statChip(label: String, value: String) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.caption.monospacedDigit().weight(.semibold))
+                .foregroundStyle(.primary)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(Color.primary.opacity(0.06)))
     }
 
     private var statusButtonLabel: String {
@@ -183,156 +216,182 @@ struct AppActivityView: View {
         }
     }
 
-    private var perAppTotalsSection: some View {
+    private var perAppTotalsPanel: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("TIME BY APP")
-                .font(.system(size: 10.5, weight: .bold))
-                .tracking(0.8)
-                .foregroundStyle(.secondary)
+            HStack {
+                Text("TIME BY APP")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 14)
 
-            VStack(spacing: 8) {
-                let maxDuration = max(appTotals.first?.duration ?? 1, 1)
-                ForEach(appTotals, id: \.bundleID) { item in
-                    let ratio = min(1, max(0.03, item.duration / maxDuration))
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    let maxDuration = max(appTotals.first?.duration ?? 1, 1)
+                    ForEach(appTotals, id: \.bundleID) { item in
+                        let ratio = min(1, max(0.04, item.duration / maxDuration))
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
                                 Text(item.appName)
                                     .font(.callout.weight(.semibold))
-                                Text("· \(item.sessionCount) \(item.sessionCount == 1 ? "session" : "sessions")")
-                                    .font(.caption)
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text(TimeFormatting.formatCompact(item.duration))
+                                    .font(.caption.monospacedDigit().weight(.semibold))
+                                    .foregroundStyle(.primary)
+                            }
+
+                            Capsule()
+                                .fill(Color.primary.opacity(0.08))
+                                .frame(height: 5)
+                                .overlay(alignment: .leading) {
+                                    GeometryReader { geo in
+                                        Capsule()
+                                            .fill(Color.primary.opacity(0.75))
+                                            .frame(width: max(5, geo.size.width * ratio))
+                                    }
+                                }
+                                .clipShape(Capsule())
+
+                            HStack {
+                                Text("\(item.sessionCount) \(item.sessionCount == 1 ? "session" : "sessions")")
+                                    .font(.system(size: 10.5))
                                     .foregroundStyle(.tertiary)
                                 Spacer()
-                                Text(TimeFormatting.formatCompact(item.duration))
-                                    .font(.callout.monospacedDigit().weight(.semibold))
-                            }
-
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(Color.primary.opacity(0.07))
-                                    Capsule().fill(Color.primary.opacity(0.75))
-                                        .frame(width: geo.size.width * ratio)
+                                if !autoTrackingService.isExcluded(bundleID: item.bundleID) {
+                                    Button {
+                                        autoTrackingService.excludeApp(bundleID: item.bundleID, appName: item.appName)
+                                    } label: {
+                                        Text("Exclude")
+                                            .font(.system(size: 10, weight: .medium))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help("Stop tracking \(item.appName)")
                                 }
                             }
-                            .frame(height: 6)
                         }
-
-                        if !autoTrackingService.isExcluded(bundleID: item.bundleID) {
-                            Button {
-                                autoTrackingService.excludeApp(bundleID: item.bundleID, appName: item.appName)
-                            } label: {
-                                Text("Exclude")
-                                    .font(.system(size: 10.5, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(Capsule().fill(Color.primary.opacity(0.06)))
-                            }
-                            .buttonStyle(.plain)
-                            .help("Stop tracking \(item.appName)")
-                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 9)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ZeroInUI.bentoSurface(for: colorScheme)))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
                 }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
             }
         }
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(ZeroInUI.bentoSurface(for: colorScheme)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
     }
 
-    private var timelineSection: some View {
+    private var timelinePanel: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("SESSION TIMELINE")
-                .font(.system(size: 10.5, weight: .bold))
-                .tracking(0.8)
-                .foregroundStyle(.secondary)
+            HStack {
+                Text("SESSION TIMELINE")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 14)
 
-            LazyVStack(spacing: 6) {
-                ForEach(daySessions) { session in
-                    let duration = session.elapsedDuration(at: session.isRunning ? autoTrackingService.currentTime : .now)
-                    HStack(spacing: 10) {
-                        Circle()
-                            .fill(session.isRunning ? Color.primary : Color.secondary.opacity(0.45))
-                            .frame(width: 6.5, height: 6.5)
+            ScrollView {
+                LazyVStack(spacing: 6) {
+                    ForEach(daySessions) { session in
+                        let duration = session.elapsedDuration(at: session.isRunning ? autoTrackingService.currentTime : .now)
+                        HStack(spacing: 10) {
+                            Circle()
+                                .fill(session.isRunning ? Color.primary : Color.secondary.opacity(0.45))
+                                .frame(width: 6.5, height: 6.5)
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(session.appName)
-                                .font(.callout.weight(.medium))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(session.appName)
+                                    .font(.callout.weight(.medium))
+                                    .lineLimit(1)
 
-                            HStack(spacing: 4) {
-                                Text(session.startTime.formatted(date: .omitted, time: .shortened))
-                                Text("→")
-                                Text(session.endTime?.formatted(date: .omitted, time: .shortened) ?? "Now")
+                                HStack(spacing: 4) {
+                                    Text(session.startTime.formatted(date: .omitted, time: .shortened))
+                                    Text("→")
+                                    Text(session.endTime?.formatted(date: .omitted, time: .shortened) ?? "Now")
+                                }
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
                             }
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                        }
 
-                        Spacer()
+                            Spacer(minLength: 8)
 
-                        Text(TimeFormatting.formatCompact(duration))
-                            .font(.caption.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(.primary)
+                            Text(TimeFormatting.formatCompact(duration))
+                                .font(.caption.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(.primary)
 
-                        if autoTrackingService.isAssignToTaskEnabled {
-                            if session.isAssigned {
-                                Text("Assigned")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3.5)
-                                    .background(Capsule().fill(Color.primary.opacity(0.06)))
-                            } else if !session.isRunning && !activeTasks.isEmpty {
-                                Menu {
-                                    ForEach(activeTasks) { task in
-                                        Button {
-                                            autoTrackingService.assignSession(session, to: task, timerEngine: timerEngine)
-                                        } label: {
-                                            if let project = task.project {
-                                                Text("\(task.title) (\(project.name))")
-                                            } else {
-                                                Text(task.title)
+                            if autoTrackingService.isAssignToTaskEnabled {
+                                if session.isAssigned {
+                                    Text("Assigned")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3.5)
+                                        .background(Capsule().fill(Color.primary.opacity(0.06)))
+                                } else if !session.isRunning && !activeTasks.isEmpty {
+                                    Menu {
+                                        ForEach(activeTasks) { task in
+                                            Button {
+                                                autoTrackingService.assignSession(session, to: task, timerEngine: timerEngine)
+                                            } label: {
+                                                if let project = task.project {
+                                                    Text("\(task.title) (\(project.name))")
+                                                } else {
+                                                    Text(task.title)
+                                                }
                                             }
                                         }
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "plus.circle")
+                                                .font(.system(size: 10, weight: .semibold))
+                                            Text("Assign")
+                                                .font(.system(size: 10.5, weight: .semibold))
+                                        }
+                                        .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3.5)
+                                        .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
                                     }
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "plus.circle")
-                                            .font(.system(size: 10, weight: .semibold))
-                                        Text("Assign")
-                                            .font(.system(size: 10.5, weight: .semibold))
-                                    }
-                                    .foregroundStyle(themeManager.accentForeground(for: colorScheme))
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3.5)
-                                    .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+                                    .menuStyle(.button)
+                                    .buttonStyle(.plain)
+                                    .menuIndicator(.hidden)
+                                    .fixedSize()
                                 }
-                                .menuStyle(.button)
-                                .buttonStyle(.plain)
-                                .menuIndicator(.hidden)
-                                .fixedSize()
                             }
-                        }
 
-                        Button(role: .destructive) {
-                            autoTrackingService.deleteSession(session)
-                        } label: {
-                            Image(systemName: "trash")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 24, height: 24)
+                            Button(role: .destructive) {
+                                autoTrackingService.deleteSession(session)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 24, height: 24)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Delete session")
                         }
-                        .buttonStyle(.plain)
-                        .help("Delete session")
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
                 }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
             }
         }
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(ZeroInUI.bentoSurface(for: colorScheme)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
     }
 
     private var emptyState: some View {

@@ -182,18 +182,12 @@ struct HistoryView: View {
                 Divider()
                     .opacity(0.45)
             } else {
-                HStack {
-                    Picker("View", selection: $viewMode) {
-                        ForEach(HistoryViewMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 340)
+                HStack(spacing: 10) {
+                    viewModeSwitcher
                     Spacer()
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
                 Divider()
                     .opacity(0.45)
             }
@@ -203,7 +197,7 @@ struct HistoryView: View {
             } else if viewMode == .tasks {
                 tasksArchiveView
             } else {
-                AppActivityView()
+                AppActivityView(searchText: searchText)
             }
         }
         .sheet(item: $editingSession) { session in
@@ -322,34 +316,38 @@ struct HistoryView: View {
         .padding(.bottom, 6)
     }
 
+    private var viewModeSwitcher: some View {
+        HStack(spacing: 2) {
+            ForEach(HistoryViewMode.allCases) { mode in
+                let isSelected = viewMode == mode
+                let pillFill: Color = colorScheme == .dark ? .white : Color(hex: "#111827")
+                let selectedFG: Color = colorScheme == .dark ? Color(hex: "#111827") : .white
+
+                Button {
+                    withAnimation(.snappy(duration: 0.16)) {
+                        viewMode = mode
+                    }
+                } label: {
+                    Text(mode.rawValue)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(isSelected ? selectedFG : .secondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(isSelected ? pillFill : Color.clear))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+    }
+
     private var filterHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                // Custom solid pill switcher
-                HStack(spacing: 2) {
-                    ForEach(HistoryViewMode.allCases) { mode in
-                        let isSelected = viewMode == mode
-                        let pillFill: Color = colorScheme == .dark ? .white : Color(hex: "#111827")
-                        let selectedFG: Color = colorScheme == .dark ? Color(hex: "#111827") : .white
-
-                        Button {
-                            withAnimation(.snappy(duration: 0.16)) {
-                                viewMode = mode
-                            }
-                        } label: {
-                            Text(mode.rawValue)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(isSelected ? selectedFG : .secondary)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Capsule().fill(isSelected ? pillFill : Color.clear))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(3)
-                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                viewModeSwitcher
 
                 Menu {
                     Button {
