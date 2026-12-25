@@ -169,6 +169,12 @@ final class TaskItem {
         return autoMatchKeywords.contains { title.localizedCaseInsensitiveContains($0) }
     }
 
+    func matchesContext(appName: String, windowTitle: String?) -> Bool {
+        let context = [appName, windowTitle].compactMap { $0 }.joined(separator: " ")
+        guard !context.isEmpty else { return false }
+        return autoMatchKeywords.contains { context.localizedCaseInsensitiveContains($0) }
+    }
+
     var isIncludedInToday: Bool {
         if isToday { return true }
         guard let dueDate else { return false }

@@ -28,6 +28,7 @@ final class Project {
     var notes: String = ""
     var isPinned: Bool = false
     var defaultPriorityRawValue: Int = 0
+    var autoMatchKeyword: String = ""
     var isArchived: Bool
     var createdAt: Date
     var sortOrder: Int
@@ -57,6 +58,19 @@ final class Project {
         self.isArchived = isArchived
         self.createdAt = createdAt
         self.sortOrder = sortOrder
+    }
+
+    var autoMatchKeywords: [String] {
+        autoMatchKeyword
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    func matchesContext(appName: String, windowTitle: String?) -> Bool {
+        let context = [appName, windowTitle].compactMap { $0 }.joined(separator: " ")
+        guard !context.isEmpty else { return false }
+        return autoMatchKeywords.contains { context.localizedCaseInsensitiveContains($0) }
     }
 
     var defaultPriority: TaskPriority {

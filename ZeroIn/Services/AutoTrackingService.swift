@@ -439,11 +439,10 @@ final class AutoTrackingService {
 
         let windowTitle = isWindowTitleTrackingEnabled ? windowTitleProvider() : nil
 
-        // 1. Check if the window title matches any task's Auto-Match keyword.
+        // 1. Check if the app/window context matches any task or project rule.
         if isWindowTitleTrackingEnabled,
            isAutoLogMatchedTasksEnabled,
-           let title = windowTitle,
-           let matchedTask = findMatchingTask(for: title) {
+           let matchedTask = findMatchingTask(appName: appName, windowTitle: windowTitle) {
             closeActiveSession(at: now)
 
             if autoStartedTask?.id == matchedTask.id {
@@ -485,13 +484,60 @@ final class AutoTrackingService {
         saveContext()
     }
 
-    private func findMatchingTask(for windowTitle: String) -> TaskItem? {
+    /// Matches active tasks using 4-tier priority:
+    /// 1) Task's explicit Auto-Match keywords (against app name + window title)
+    /// 2) Project's explicit Auto-Match keywords (against app name + window title)
+    /// 3) Task title (>= 4 chars) appearing inside the window title
+    /// 4) Project name (>= 3 chars) appearing inside the window title
+    private func findMatchingTask(appName: String, windowTitle: String?) -> TaskItem? {
         let descriptor = FetchDescriptor<TaskItem>(
             predicate: #Predicate { !$0.isCompleted && !$0.isArchived },
             sortBy: [SortDescriptor(\.sortOrder), SortDescriptor(\.createdAt)]
         )
         let tasks = (try? modelContext.fetch(descriptor)) ?? []
-        return tasks.first(where: { $0.matchesWindowTitle(windowTitle) })
+        let prioritizedTasks = tasks.sorted { lhs, rhs in
+            if lhs.isToday != rhs.isToday { return lhs.isToday }
+            let lInProgress = lhs.status == .inProgress
+            let rInProgress = rhs.status == .inProgress
+            if lInProgress != rInProgress { return lInProgress }
+            if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
+            return lhs.createdAt < rhs.createdAt
+        }
+
+        // 1. Explicit task keyword (matches app name or window title)
+        if let match = prioritizedTasks.first(where: { $0.matchesContext(appName: appName, windowTitle: windowTitle) }) {
+            return match
+        }
+
+        // 2. Explicit project keyword (matches app name or window title)
+        if let match = prioritizedTasks.first(where: {
+            $0.project?.matchesContext(appName: appName, windowTitle: windowTitle) == true
+        }) {
+            return match
+        }
+
+        guard let title = windowTitle, !title.isEmpty else { return nil }
+
+        // 3. Task title in window title
+        if let match = prioritizedTasks.first(where: {
+            let trimmed = $0.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.count >= 4 && title.localizedCaseInsensitiveContains(trimmed)
+        }) {
+            return match
+        }
+
+        // 4. Project name in window title
+        if let match = prioritizedTasks.first(where: {
+            guard let projectName = $0.project?.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                  projectName.count >= 3 else {
+                return false
+            }
+            return title.localizedCaseInsensitiveContains(projectName)
+        }) {
+            return match
+        }
+
+        return nil
     }
 
     private func closeAllActiveSessions(at endTime: Date) {

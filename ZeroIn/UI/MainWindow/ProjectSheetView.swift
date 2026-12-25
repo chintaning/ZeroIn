@@ -14,6 +14,7 @@ struct ProjectSheetView: View {
     @State private var notes: String
     @State private var isPinned: Bool
     @State private var defaultPriority: TaskPriority
+    @State private var autoMatchKeyword: String
     @FocusState private var isNameFocused: Bool
 
     init(project: Project? = nil) {
@@ -24,6 +25,7 @@ struct ProjectSheetView: View {
         _notes = State(initialValue: project?.notes ?? "")
         _isPinned = State(initialValue: project?.isPinned ?? false)
         _defaultPriority = State(initialValue: project?.defaultPriority ?? .none)
+        _autoMatchKeyword = State(initialValue: project?.autoMatchKeyword ?? "")
     }
 
     private var canSave: Bool {
@@ -195,6 +197,24 @@ struct ProjectSheetView: View {
                             .controlSize(.small)
                             .tint(Color.primary.opacity(0.45))
                     }
+
+                    Divider().opacity(0.35)
+
+                    HStack(spacing: 8) {
+                        Label("Auto-Match", systemImage: "macwindow")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        TextField("App or window keyword...", text: $autoMatchKeyword)
+                            .textFieldStyle(.plain)
+                            .font(.caption)
+                            .multilineTextAlignment(.trailing)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .frame(maxWidth: 175)
+                            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                    }
                 }
                 .padding(14)
                 .background(
@@ -261,6 +281,7 @@ struct ProjectSheetView: View {
         guard !trimmed.isEmpty else { return }
 
         let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedKeyword = autoMatchKeyword.trimmingCharacters(in: .whitespacesAndNewlines)
         if let existingProject {
             existingProject.name = trimmed
             existingProject.colorHex = colorHex
@@ -268,9 +289,10 @@ struct ProjectSheetView: View {
             existingProject.notes = trimmedNotes
             existingProject.isPinned = isPinned
             existingProject.defaultPriority = defaultPriority
+            existingProject.autoMatchKeyword = trimmedKeyword
             timerEngine.saveContext()
         } else {
-            timerEngine.createProject(
+            let created = timerEngine.createProject(
                 name: trimmed,
                 colorHex: colorHex,
                 iconName: iconName,
@@ -278,6 +300,10 @@ struct ProjectSheetView: View {
                 isPinned: isPinned,
                 defaultPriority: defaultPriority
             )
+            if !trimmedKeyword.isEmpty {
+                created?.autoMatchKeyword = trimmedKeyword
+                timerEngine.saveContext()
+            }
         }
         dismiss()
     }

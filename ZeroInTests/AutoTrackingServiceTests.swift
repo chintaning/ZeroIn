@@ -181,4 +181,41 @@ final class AutoTrackingServiceTests: XCTestCase {
         XCTAssertEqual(task.sessions.count, 1)
         XCTAssertEqual(task.totalDuration(), 120, accuracy: 0.1)
     }
+
+    func testProjectNameAndAppNameMatchingSelectsProjectTask() throws {
+        let engine = TimerEngine(
+            modelContext: context,
+            notificationService: NotificationService.shared,
+            userDefaults: defaults,
+            dateProvider: { [unowned self] in self.currentDate }
+        )
+        service.timerEngine = engine
+
+        let project = try XCTUnwrap(engine.createProject(name: "ZeroIn"))
+        let backlogTask = try XCTUnwrap(engine.createTask(rawInput: "Fix bug", defaultProject: project, markToday: false))
+        let todayTask = try XCTUnwrap(engine.createTask(rawInput: "Polish UI", defaultProject: project, markToday: true))
+        _ = backlogTask
+
+        service.isWindowTitleTrackingEnabled = true
+        service.isAutoLogMatchedTasksEnabled = true
+
+        // Window title contains project name "ZeroIn" -> prefers Today task in that project
+        frontmostApp = ("Xcode", "com.apple.dt.Xcode")
+        windowTitle = "ZeroIn — BentoWorkspaceView.swift"
+        service.isEnabled = true
+
+        XCTAssertEqual(service.autoStartedTask?.id, todayTask.id)
+        XCTAssertTrue(engine.isRunning(todayTask))
+
+        // App name keyword on project also matches even without window title match
+        project.autoMatchKeyword = "After Effects"
+        try context.save()
+        currentDate = currentDate.addingTimeInterval(60)
+        frontmostApp = ("After Effects", "com.adobe.AfterEffects")
+        windowTitle = "Composition 1"
+        service.checkIdleState()
+
+        XCTAssertEqual(service.autoStartedTask?.id, todayTask.id)
+        XCTAssertTrue(engine.isRunning(todayTask))
+    }
 }
