@@ -20,6 +20,7 @@
 		4BFBC91BC557537E92CF2E0E /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBBDB1CF41079115D49C642 /* DesignSystem.swift */; };
 		4D43EBA28CE25F33B3A63ADC /* NewTaskSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1AA3A7F372A72746E1928B5 /* NewTaskSheetView.swift */; };
 		50DBC863DF98EB8B49028484 /* WrapUpTodaySheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9B9F52BF2F122655545DC43 /* WrapUpTodaySheetView.swift */; };
+		C4D5E6F7A8B90123456A7B62 /* WeeklyShippedSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F6A7B8C90123456A7B62 /* WeeklyShippedSheetView.swift */; };
 		59451FD89A8E14EB54BB9444 /* ZeroInApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75EDEF2CD436FBDEA3B297A7 /* ZeroInApp.swift */; };
 		6184408D9AF909DD84B57E39 /* HotKeyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BAB67BC0A1886FDE868EFD2 /* HotKeyService.swift */; };
 		6F8B3646A38BC1773CBEB268 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3BC5AF2D5CA701CBD73641 /* HistoryView.swift */; };
@@ -32,6 +33,7 @@
 		C3D4E5F6A7B80910213A4B61 /* AutoTrackingServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3E4F5A6B7C89980716A5B61 /* AutoTrackingServiceTests.swift */; };
 		8D8331C4EAF9E3739621C17C /* UpdateService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DC12BA3C5FCBF95667F3C6D /* UpdateService.swift */; };
 		8E3F3BF66BFC167C536F3761 /* TaskRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C332727C60946F183A91BD84 /* TaskRowView.swift */; };
+		C5D6E7F8A9B01234567A8B63 /* AutoTagChipsEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5E6F7A8B9C01234567A8B63 /* AutoTagChipsEditor.swift */; };
 		90EDECC3F83C9B403737FFB0 /* KanbanBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B83DE507DEC80A83A2F37F67 /* KanbanBoardView.swift */; };
 		A1B2C3D4E5F60718293A4B5C /* BoardStatusStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E2D3C4B5A69788796A5B4C /* BoardStatusStore.swift */; };
 		E1F2A3B4C5D60718293A4B5F /* AutoTrackingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2E3D4C5B6A79888796A5B4F /* AutoTrackingService.swift */; };
@@ -103,8 +105,10 @@
 		A7C0939B50418691FEC493EE /* TimeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeSession.swift; sourceTree = "<group>"; };
 		D1E2F3A4B5C69788796A5B4E /* AppUsageSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUsageSession.swift; sourceTree = "<group>"; };
 		A9B9F52BF2F122655545DC43 /* WrapUpTodaySheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrapUpTodaySheetView.swift; sourceTree = "<group>"; };
+		D4E5F6A7B8C90123456A7B62 /* WeeklyShippedSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyShippedSheetView.swift; sourceTree = "<group>"; };
 		B83DE507DEC80A83A2F37F67 /* KanbanBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanbanBoardView.swift; sourceTree = "<group>"; };
 		C332727C60946F183A91BD84 /* TaskRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskRowView.swift; sourceTree = "<group>"; };
+		D5E6F7A8B9C01234567A8B63 /* AutoTagChipsEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoTagChipsEditor.swift; sourceTree = "<group>"; };
 		D0C9357A32B0553C031E5D73 /* BentoWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BentoWorkspaceView.swift; sourceTree = "<group>"; };
 		D1AA3A7F372A72746E1928B5 /* NewTaskSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewTaskSheetView.swift; sourceTree = "<group>"; };
 		D4607C4DACE3569B6DA84A2C /* CalendarTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarTimelineView.swift; sourceTree = "<group>"; };
@@ -160,6 +164,7 @@
 				D0C9357A32B0553C031E5D73 /* BentoWorkspaceView.swift */,
 				D4607C4DACE3569B6DA84A2C /* CalendarTimelineView.swift */,
 				A9B9F52BF2F122655545DC43 /* WrapUpTodaySheetView.swift */,
+				D4E5F6A7B8C90123456A7B62 /* WeeklyShippedSheetView.swift */,
 				D1AA3A7F372A72746E1928B5 /* NewTaskSheetView.swift */,
 				6D03983CD32A5AE2BB3D1287 /* ProjectSheetView.swift */,
 				2F2A58E0A497D6CAADF73FFE /* SessionEditorSheet.swift */,
@@ -265,6 +270,7 @@
 				6803BDFF95ED6320483EB4E8 /* ColorPalette.swift */,
 				5CBBDB1CF41079115D49C642 /* DesignSystem.swift */,
 				C332727C60946F183A91BD84 /* TaskRowView.swift */,
+				D5E6F7A8B9C01234567A8B63 /* AutoTagChipsEditor.swift */,
 				589C21A3307568B6530F20B1 /* QuickAddSpotlightView.swift */,
 			);
 			path = Shared;
@@ -391,6 +397,7 @@
 				00859F04E4FA00417A522667 /* ColorPalette.swift in Sources */,
 				4BFBC91BC557537E92CF2E0E /* DesignSystem.swift in Sources */,
 				8E3F3BF66BFC167C536F3761 /* TaskRowView.swift in Sources */,
+				C5D6E7F8A9B01234567A8B63 /* AutoTagChipsEditor.swift in Sources */,
 				FC905B06C9C40F8BF682C5AF /* QuickAddSpotlightView.swift in Sources */,
 				8801F2137799B847C8E87FA4 /* MenuBarPopoverView.swift in Sources */,
 				90EDECC3F83C9B403737FFB0 /* KanbanBoardView.swift in Sources */,
@@ -400,6 +407,7 @@
 				4203ED85961D9EA959ADF577 /* BentoWorkspaceView.swift in Sources */,
 				27BA8B28F13FA9A9360DEB42 /* CalendarTimelineView.swift in Sources */,
 				50DBC863DF98EB8B49028484 /* WrapUpTodaySheetView.swift in Sources */,
+				C4D5E6F7A8B90123456A7B62 /* WeeklyShippedSheetView.swift in Sources */,
 				4D43EBA28CE25F33B3A63ADC /* NewTaskSheetView.swift in Sources */,
 				7907ABB5CF9145ADC095BAC8 /* ProjectSheetView.swift in Sources */,
 				B299EF8E62B40B0BDAA0BA96 /* SessionEditorSheet.swift in Sources */,

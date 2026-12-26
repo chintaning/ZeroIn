@@ -261,4 +261,26 @@ final class AutoTrackingServiceTests: XCTestCase {
         XCTAssertTrue(engine.isRunning(task))
         XCTAssertEqual(service.autoStartedTask?.id, task.id)
     }
+
+    func testWeeklyShippedSummaryAggregatesWeekTasksAndSessions() throws {
+        let engine = TimerEngine(
+            modelContext: context,
+            notificationService: NotificationService.shared,
+            userDefaults: defaults,
+            dateProvider: { [unowned self] in self.currentDate }
+        )
+        let project = try XCTUnwrap(engine.createProject(name: "ZeroIn"))
+        let task = try XCTUnwrap(engine.createTask(rawInput: "Ship v1.0.5", defaultProject: project))
+        engine.addManualSession(to: task, startTime: currentDate.addingTimeInterval(-1800), endTime: currentDate)
+        engine.toggleCompletion(for: task)
+
+        let sessions = try context.fetch(FetchDescriptor<TimeSession>())
+        let tasks = try context.fetch(FetchDescriptor<TaskItem>())
+        let summary = WeeklyShippedSummary.build(weekAnchor: currentDate, tasks: tasks, sessions: sessions)
+
+        XCTAssertEqual(summary.shippedTasks.count, 1)
+        XCTAssertEqual(summary.totalDuration, 1800, accuracy: 0.1)
+        XCTAssertEqual(summary.projectBreakdown.first?.name, "ZeroIn")
+        XCTAssertTrue(summary.markdownDigest().contains("Ship v1.0.5"))
+    }
 }

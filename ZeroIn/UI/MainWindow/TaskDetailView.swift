@@ -366,26 +366,12 @@ struct TaskDetailView: View {
 
             Divider().opacity(0.3)
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Auto-Match")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text("Comma-separated")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
-                TextField("App or window keywords...", text: $task.autoMatchKeyword)
-                    .textFieldStyle(.plain)
-                    .font(.callout)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
-                    .onChange(of: task.autoMatchKeyword) { _, _ in
-                        timerEngine.saveContext()
-                    }
-            }
+            AutoTagChipsEditor(
+                title: "Auto-Tag",
+                keywordString: $task.autoMatchKeyword,
+                placeholder: "Add app or window tag...",
+                onCommit: { timerEngine.saveContext() }
+            )
         }
     }
 

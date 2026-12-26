@@ -54,6 +54,7 @@ struct HistoryView: View {
 
     @State private var editingSession: TimeSession?
     @State private var sessionToDelete: TimeSession?
+    @State private var isShowingWeeklyShipped = false
 
     private var dateInterval: (start: Date?, end: Date?) {
         let calendar = Calendar.current
@@ -203,6 +204,9 @@ struct HistoryView: View {
         .sheet(item: $editingSession) { session in
             SessionEditorSheet(session: session)
         }
+        .sheet(isPresented: $isShowingWeeklyShipped) {
+            WeeklyShippedSheetView()
+        }
         .confirmationDialog(
             "Delete Time Session?",
             isPresented: Binding(
@@ -268,6 +272,25 @@ struct HistoryView: View {
             .padding(.vertical, 6)
             .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
             .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+
+            Button {
+                isShowingWeeklyShipped = true
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "sparkles.rectangle.stack")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("Weekly Shipped")
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6.5)
+                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .help("View & export Weekly Shipped summary")
 
             Menu {
                 Button {

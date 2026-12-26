@@ -159,24 +159,12 @@ struct ProjectSheetView: View {
 
                     Divider().opacity(0.35)
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Label("Auto-Match", systemImage: "macwindow")
-                                .font(.callout.weight(.medium))
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text("Comma-separated")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                        }
-                        TextField("App or window keywords (e.g. Xcode, Client_Reel)...", text: $autoMatchKeyword)
-                            .textFieldStyle(.plain)
-                            .font(.callout)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
-                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
-                    }
+                    AutoTagChipsEditor(
+                        title: "Auto-Tag",
+                        keywordString: $autoMatchKeyword,
+                        placeholder: "Add app or window tag (e.g. Xcode, Client_Reel)...",
+                        onCommit: {}
+                    )
                 }
                 .padding(14)
                 .background(
