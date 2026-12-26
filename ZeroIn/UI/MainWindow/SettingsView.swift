@@ -42,12 +42,39 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
 
                 if timerEngine.focusMode == .pomodoro {
+                    HStack(spacing: 6) {
+                        Text("Presets")
+                        Spacer()
+                        ForEach(PomodoroPreset.allCases) { preset in
+                            Button(preset.label) {
+                                timerEngine.applyPomodoroPreset(preset)
+                            }
+                            .controlSize(.small)
+                        }
+                    }
+
                     Stepper(
                         "Pomodoro sprint: \(timerEngine.pomodoroMinutes) minutes",
                         value: pomodoroMinutesBinding,
                         in: 5...90,
                         step: 5
                     )
+
+                    Stepper(
+                        "Short break: \(timerEngine.shortBreakMinutes) minutes",
+                        value: shortBreakMinutesBinding,
+                        in: 1...30,
+                        step: 1
+                    )
+
+                    Stepper(
+                        "Long break: \(timerEngine.longBreakMinutes) minutes",
+                        value: longBreakMinutesBinding,
+                        in: 5...60,
+                        step: 5
+                    )
+
+                    Toggle("Auto-start break when sprint ends", isOn: autoStartBreakBinding)
                 }
 
                 Stepper(
@@ -250,6 +277,27 @@ struct SettingsView: View {
         Binding(
             get: { timerEngine.pomodoroMinutes },
             set: { timerEngine.pomodoroMinutes = $0 }
+        )
+    }
+
+    private var shortBreakMinutesBinding: Binding<Int> {
+        Binding(
+            get: { timerEngine.shortBreakMinutes },
+            set: { timerEngine.shortBreakMinutes = $0 }
+        )
+    }
+
+    private var longBreakMinutesBinding: Binding<Int> {
+        Binding(
+            get: { timerEngine.longBreakMinutes },
+            set: { timerEngine.longBreakMinutes = $0 }
+        )
+    }
+
+    private var autoStartBreakBinding: Binding<Bool> {
+        Binding(
+            get: { timerEngine.autoStartBreak },
+            set: { timerEngine.autoStartBreak = $0 }
         )
     }
 

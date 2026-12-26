@@ -370,6 +370,10 @@ struct BentoWorkspaceView: View {
                 nowFocusingDock(for: activeTask)
                     .padding(.bottom, 16)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if timerEngine.isOnBreak {
+                breakDockCard
+                    .padding(.bottom, 16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.snappy(duration: 0.22), value: timerEngine.activeTask?.id)
@@ -1195,6 +1199,54 @@ struct BentoWorkspaceView: View {
 
     // MARK: - Pinned Bottom Now Focusing Pill
 
+    private var breakDockCard: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(timerEngine.pomodoroPhase.label.uppercased())
+                    .font(.caption2.weight(.bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+                Text("Sprint \(timerEngine.completedSprintsInCycle)/\(timerEngine.sprintsPerCycle)")
+                    .font(.caption.weight(.semibold))
+            }
+
+            Rectangle()
+                .fill(ZeroInUI.hairlineBorder)
+                .frame(width: 1, height: 20)
+
+            Text(TimeFormatting.formatClock(timerEngine.breakRemaining))
+                .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
+                .contentTransition(.numericText())
+
+            HStack(spacing: 6) {
+                Button("Skip") {
+                    timerEngine.skipBreak()
+                }
+                .buttonStyle(.plain)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color.primary.opacity(0.08)))
+
+                Button("Resume") {
+                    timerEngine.resumeAfterBreak(from: incompleteTasks)
+                }
+                .buttonStyle(.plain)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(Capsule().fill(ZeroInUI.bentoSurface(for: colorScheme)))
+        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
+    }
+
     private func nowFocusingDock(for activeTask: TaskItem) -> some View {
         let accent = themeManager.accentFill(for: colorScheme)
         let accentFg = themeManager.accentForeground(for: colorScheme)
@@ -1249,11 +1301,21 @@ struct BentoWorkspaceView: View {
                         timerEngine.pause()
                     }
                 } label: {
-                    Image(systemName: "pause.fill")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(accentFg)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(accentFg.opacity(0.16)))
+                    ZStack {
+                        if timerEngine.focusMode == .pomodoro {
+                            Circle()
+                                .stroke(accentFg.opacity(0.22), lineWidth: 2)
+                            Circle()
+                                .trim(from: 0, to: timerEngine.pomodoroProgress)
+                                .stroke(accentFg, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                        }
+                        Image(systemName: "pause.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(accentFg)
+                    }
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(accentFg.opacity(0.16)))
                 }
                 .buttonStyle(.plain)
 

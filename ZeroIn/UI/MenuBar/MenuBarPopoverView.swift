@@ -233,6 +233,12 @@ struct MenuBarPopoverView: View {
                     .padding(.top, 6)
                     .padding(.bottom, 4)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if timerEngine.isOnBreak {
+                breakHeroCard
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+                    .padding(.bottom, 4)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.snappy(duration: 0.22), value: timerEngine.activeTask?.id)
@@ -347,6 +353,64 @@ struct MenuBarPopoverView: View {
         )
     }
 
+    private var breakHeroCard: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(timerEngine.pomodoroPhase.label.uppercased())
+                    .font(.caption2.weight(.bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+                Text("Step away & recharge")
+                    .font(.system(.callout, design: .rounded).weight(.semibold))
+                HStack(spacing: 3) {
+                    ForEach(0..<timerEngine.sprintsPerCycle, id: \.self) { idx in
+                        Circle()
+                            .fill(idx < timerEngine.completedSprintsInCycle ? Color.primary : Color.primary.opacity(0.20))
+                            .frame(width: 4.5, height: 4.5)
+                    }
+                    Text("Sprint \(timerEngine.completedSprintsInCycle)/\(timerEngine.sprintsPerCycle)")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .padding(.leading, 4)
+                }
+            }
+
+            Spacer(minLength: 6)
+
+            VStack(alignment: .trailing, spacing: 6) {
+                Text(TimeFormatting.formatClock(timerEngine.breakRemaining))
+                    .font(.system(size: 22, weight: .light, design: .rounded).monospacedDigit())
+                    .contentTransition(.numericText())
+
+                HStack(spacing: 6) {
+                    Button("Skip") {
+                        timerEngine.skipBreak()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.primary.opacity(0.08)))
+
+                    Button("Resume") {
+                        timerEngine.resumeAfterBreak(from: incompleteTasks)
+                    }
+                    .buttonStyle(.plain)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+    }
+
     private func activeFocusHeroCard(for activeTask: TaskItem) -> some View {
             let accent = themeManager.accentFill(for: colorScheme)
             let accentFg = themeManager.accentForeground(for: colorScheme)
@@ -380,11 +444,24 @@ struct MenuBarPopoverView: View {
                         .foregroundStyle(accentFg)
                         .lineLimit(1)
 
-                    Text(timerEngine.focusMode == .pomodoro
-                         ? "Pomodoro · Total \(TimeFormatting.formatClock(timerEngine.activeTaskCumulativeElapsed))"
-                         : "Session \(TimeFormatting.formatClock(timerEngine.activeSessionElapsed))")
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(accentFg.opacity(0.72))
+                    if timerEngine.focusMode == .pomodoro {
+                        HStack(spacing: 6) {
+                            HStack(spacing: 3) {
+                                ForEach(0..<timerEngine.sprintsPerCycle, id: \.self) { idx in
+                                    Circle()
+                                        .fill(idx < timerEngine.completedSprintsInCycle ? accentFg : accentFg.opacity(0.28))
+                                        .frame(width: 4.5, height: 4.5)
+                                }
+                            }
+                            Text("Total \(TimeFormatting.formatClock(timerEngine.activeTaskCumulativeElapsed))")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(accentFg.opacity(0.72))
+                        }
+                    } else {
+                        Text("Session \(TimeFormatting.formatClock(timerEngine.activeSessionElapsed))")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(accentFg.opacity(0.72))
+                    }
                 }
 
                 Spacer(minLength: 8)
@@ -403,14 +480,21 @@ struct MenuBarPopoverView: View {
                         Button {
                             timerEngine.pause()
                         } label: {
-                            Image(systemName: "pause.fill")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(accentFg)
-                                .frame(width: 26, height: 24)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(accentFg.opacity(0.16))
-                                )
+                            ZStack {
+                                if timerEngine.focusMode == .pomodoro {
+                                    Circle()
+                                        .stroke(accentFg.opacity(0.22), lineWidth: 2)
+                                    Circle()
+                                        .trim(from: 0, to: timerEngine.pomodoroProgress)
+                                        .stroke(accentFg, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                        .rotationEffect(.degrees(-90))
+                                }
+                                Image(systemName: "pause.fill")
+                                    .font(.system(size: 10.5, weight: .bold))
+                                    .foregroundStyle(accentFg)
+                            }
+                            .frame(width: 26, height: 26)
+                            .background(Circle().fill(accentFg.opacity(0.16)))
                         }
                         .buttonStyle(.plain)
                         .help("Pause timer")
@@ -456,17 +540,51 @@ struct MenuBarPopoverView: View {
 
                 Spacer()
 
-                Button {
-                    timerEngine.focusMode = (timerEngine.focusMode == .stopwatch) ? .pomodoro : .stopwatch
+                Menu {
+                    Button {
+                        timerEngine.focusMode = .stopwatch
+                    } label: {
+                        Label("Stopwatch", systemImage: timerEngine.focusMode == .stopwatch ? "checkmark" : "stopwatch")
+                    }
+
+                    Button {
+                        timerEngine.focusMode = .pomodoro
+                    } label: {
+                        Label("Pomodoro (\(timerEngine.pomodoroMinutes)m)", systemImage: timerEngine.focusMode == .pomodoro ? "checkmark" : "timer")
+                    }
+
+                    Divider()
+
+                    ForEach(PomodoroPreset.allCases) { preset in
+                        Button {
+                            timerEngine.applyPomodoroPreset(preset)
+                        } label: {
+                            Text(preset.label)
+                        }
+                    }
                 } label: {
-                    Image(systemName: timerEngine.focusMode.symbolName)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(timerEngine.focusMode == .pomodoro ? themeManager.accentColor : .secondary)
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(Color.primary.opacity(0.06)))
+                    HStack(spacing: 4) {
+                        Image(systemName: timerEngine.focusMode.symbolName)
+                            .font(.system(size: 11.5, weight: .semibold))
+                        if timerEngine.focusMode == .pomodoro {
+                            Text("\(timerEngine.pomodoroMinutes)m")
+                                .font(.system(size: 10.5, weight: .bold, design: .rounded).monospacedDigit())
+                        }
+                    }
+                    .foregroundStyle(timerEngine.focusMode == .pomodoro ? themeManager.accentForeground(for: colorScheme) : .secondary)
+                    .padding(.horizontal, timerEngine.focusMode == .pomodoro ? 8 : 0)
+                    .frame(minWidth: 24, minHeight: 24, maxHeight: 24)
+                    .background(
+                        Capsule()
+                            .fill(timerEngine.focusMode == .pomodoro ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.06))
+                    )
+                    .contentShape(Capsule())
                 }
+                .menuStyle(.button)
                 .buttonStyle(.plain)
-                .help("Focus Mode: \(timerEngine.focusMode.label) (click to switch)")
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Focus Mode: \(timerEngine.focusMode.label)")
 
                 Button {
                     openMainWindow()

@@ -377,4 +377,35 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertNil(task.customStatusID)
         XCTAssertEqual(task.status, .todo)
     }
+
+    func testPomodoroSprintCompletesAutoPausesAndStartsBreakCycle() throws {
+        let task = try XCTUnwrap(engine.createTask(rawInput: "Deep Focus"))
+        engine.applyPomodoroPreset(.classic)
+        engine.sprintsPerCycle = 2
+        engine.autoStartBreak = true
+
+        engine.play(task: task)
+        XCTAssertEqual(engine.pomodoroPhase, .focus)
+
+        // Advance 25 minutes -> sprint completes, task auto-pauses, short break starts
+        now = now.addingTimeInterval(25 * 60)
+        engine.processPomodoroTick()
+
+        XCTAssertFalse(engine.isRunning(task))
+        XCTAssertEqual(engine.completedSprintsInCycle, 1)
+        XCTAssertEqual(engine.pomodoroPhase, .shortBreak)
+        XCTAssertTrue(engine.isOnBreak)
+        XCTAssertEqual(engine.breakRemaining, 5 * 60, accuracy: 0.1)
+
+        // Skip break and run sprint 2 -> triggers long break
+        engine.skipBreak()
+        XCTAssertFalse(engine.isOnBreak)
+        engine.play(task: task)
+        now = now.addingTimeInterval(25 * 60)
+        engine.processPomodoroTick()
+
+        XCTAssertEqual(engine.completedSprintsInCycle, 2)
+        XCTAssertEqual(engine.pomodoroPhase, .longBreak)
+        XCTAssertEqual(engine.breakRemaining, 15 * 60, accuracy: 0.1)
+    }
 }

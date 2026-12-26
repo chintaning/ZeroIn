@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import SwiftData
@@ -23,6 +24,64 @@ enum FocusMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum PomodoroPhase: String, Sendable {
+    case focus
+    case shortBreak
+    case longBreak
+
+    var label: String {
+        switch self {
+        case .focus: return "Focus"
+        case .shortBreak: return "Short Break"
+        case .longBreak: return "Long Break"
+        }
+    }
+
+    var isBreak: Bool {
+        self != .focus
+    }
+}
+
+enum PomodoroPreset: String, CaseIterable, Identifiable, Sendable {
+    case classic
+    case deepWork
+    case ultradian
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .classic: return "25 / 5 Classic"
+        case .deepWork: return "50 / 10 Deep"
+        case .ultradian: return "90 / 20 Flow"
+        }
+    }
+
+    var focusMinutes: Int {
+        switch self {
+        case .classic: return 25
+        case .deepWork: return 50
+        case .ultradian: return 90
+        }
+    }
+
+    var shortBreakMinutes: Int {
+        switch self {
+        case .classic: return 5
+        case .deepWork: return 10
+        case .ultradian: return 20
+        }
+    }
+
+    var longBreakMinutes: Int {
+        switch self {
+        case .classic: return 15
+        case .deepWork: return 20
+        case .ultradian: return 30
+        }
+    }
+}
+
 @Observable
 @MainActor
 final class TimerEngine {
@@ -35,6 +94,10 @@ final class TimerEngine {
     enum FocusSettingsKey {
         static let focusMode = "zeroin.focus.mode"
         static let pomodoroMinutes = "zeroin.focus.pomodoroMinutes"
+        static let shortBreakMinutes = "zeroin.focus.shortBreakMinutes"
+        static let longBreakMinutes = "zeroin.focus.longBreakMinutes"
+        static let sprintsPerCycle = "zeroin.focus.sprintsPerCycle"
+        static let autoStartBreak = "zeroin.focus.autoStartBreak"
         static let dailyGoalMinutes = "zeroin.focus.dailyGoalMinutes"
     }
 
@@ -72,6 +135,34 @@ final class TimerEngine {
         }
     }
 
+    var shortBreakMinutes: Int {
+        didSet {
+            userDefaults.set(shortBreakMinutes, forKey: FocusSettingsKey.shortBreakMinutes)
+        }
+    }
+
+    var longBreakMinutes: Int {
+        didSet {
+            userDefaults.set(longBreakMinutes, forKey: FocusSettingsKey.longBreakMinutes)
+        }
+    }
+
+    var sprintsPerCycle: Int {
+        didSet {
+            userDefaults.set(max(2, min(8, sprintsPerCycle)), forKey: FocusSettingsKey.sprintsPerCycle)
+        }
+    }
+
+    var autoStartBreak: Bool {
+        didSet {
+            userDefaults.set(autoStartBreak, forKey: FocusSettingsKey.autoStartBreak)
+        }
+    }
+
+    private(set) var pomodoroPhase: PomodoroPhase = .focus
+    private(set) var completedSprintsInCycle: Int = 0
+    private(set) var breakEndDate: Date?
+
     var dailyGoalMinutes: Int {
         didSet {
             userDefaults.set(dailyGoalMinutes, forKey: FocusSettingsKey.dailyGoalMinutes)
@@ -97,6 +188,21 @@ final class TimerEngine {
 
         let savedPomodoro = userDefaults.integer(forKey: FocusSettingsKey.pomodoroMinutes)
         self.pomodoroMinutes = savedPomodoro > 0 ? savedPomodoro : 25
+
+        let savedShort = userDefaults.integer(forKey: FocusSettingsKey.shortBreakMinutes)
+        self.shortBreakMinutes = savedShort > 0 ? savedShort : 5
+
+        let savedLong = userDefaults.integer(forKey: FocusSettingsKey.longBreakMinutes)
+        self.longBreakMinutes = savedLong > 0 ? savedLong : 15
+
+        let savedCycle = userDefaults.integer(forKey: FocusSettingsKey.sprintsPerCycle)
+        self.sprintsPerCycle = savedCycle > 0 ? max(2, min(8, savedCycle)) : 4
+
+        if userDefaults.object(forKey: FocusSettingsKey.autoStartBreak) == nil {
+            self.autoStartBreak = true
+        } else {
+            self.autoStartBreak = userDefaults.bool(forKey: FocusSettingsKey.autoStartBreak)
+        }
 
         if userDefaults.object(forKey: FocusSettingsKey.dailyGoalMinutes) == nil {
             userDefaults.set(240, forKey: FocusSettingsKey.dailyGoalMinutes)
@@ -132,7 +238,37 @@ final class TimerEngine {
         focusMode == .pomodoro && activeSession != nil && activeSessionElapsed >= pomodoroTotalDuration
     }
 
+    var isOnBreak: Bool {
+        focusMode == .pomodoro && pomodoroPhase.isBreak && breakEndDate != nil
+    }
+
+    var breakTotalDuration: TimeInterval {
+        let mins = pomodoroPhase == .longBreak ? longBreakMinutes : shortBreakMinutes
+        return TimeInterval(max(1, mins) * 60)
+    }
+
+    var breakRemaining: TimeInterval {
+        guard let breakEndDate else { return 0 }
+        return max(0, breakEndDate.timeIntervalSince(currentTime))
+    }
+
+    var pomodoroProgress: Double {
+        if isOnBreak {
+            let total = max(1, breakTotalDuration)
+            return min(1, max(0, 1 - (breakRemaining / total)))
+        }
+        let total = max(1, pomodoroTotalDuration)
+        return min(1, max(0, activeSessionElapsed / total))
+    }
+
     var menuBarLabelText: String? {
+        if isOnBreak {
+            return TimeFormatting.formatMenuBarLabel(
+                title: pomodoroPhase.label,
+                elapsed: breakRemaining,
+                prefixSymbol: "☕"
+            )
+        }
         guard let activeTask, activeSession != nil else { return nil }
         if focusMode == .pomodoro {
             return TimeFormatting.formatMenuBarLabel(
@@ -261,6 +397,11 @@ final class TimerEngine {
     }
 
     func play(task: TaskItem) {
+        if isOnBreak {
+            pomodoroPhase = .focus
+            breakEndDate = nil
+        }
+
         if isRunning(task) {
             return
         }
@@ -653,6 +794,73 @@ final class TimerEngine {
         return (scoped.map(\.sortOrder).max() ?? -1) + 1
     }
 
+    func applyPomodoroPreset(_ preset: PomodoroPreset) {
+        focusMode = .pomodoro
+        pomodoroMinutes = preset.focusMinutes
+        shortBreakMinutes = preset.shortBreakMinutes
+        longBreakMinutes = preset.longBreakMinutes
+    }
+
+    func skipBreak() {
+        guard pomodoroPhase.isBreak else { return }
+        if pomodoroPhase == .longBreak {
+            completedSprintsInCycle = 0
+        }
+        pomodoroPhase = .focus
+        breakEndDate = nil
+        if activeSessionsByTaskID.isEmpty {
+            stopTicker()
+        }
+    }
+
+    func resumeAfterBreak(from tasks: [TaskItem] = []) {
+        skipBreak()
+        toggleActiveOrLastTask()
+        if activeTask == nil, let first = tasks.first {
+            play(task: first)
+        }
+    }
+
+    func processPomodoroTick() {
+        guard focusMode == .pomodoro else { return }
+        let now = dateProvider()
+        currentTime = now
+
+        if pomodoroPhase == .focus,
+           let task = activeTask,
+           let session = activeSession,
+           session.elapsedDuration(at: now) >= pomodoroTotalDuration {
+            pause(task: task)
+            playCompletionChime()
+
+            completedSprintsInCycle += 1
+            if autoStartBreak {
+                let isLong = completedSprintsInCycle >= sprintsPerCycle
+                pomodoroPhase = isLong ? .longBreak : .shortBreak
+                breakEndDate = now.addingTimeInterval(breakTotalDuration)
+                startTicker()
+            } else if completedSprintsInCycle >= sprintsPerCycle {
+                completedSprintsInCycle = 0
+            }
+        } else if pomodoroPhase.isBreak, let end = breakEndDate, now >= end {
+            playCompletionChime()
+            if pomodoroPhase == .longBreak {
+                completedSprintsInCycle = 0
+            }
+            pomodoroPhase = .focus
+            breakEndDate = nil
+            if activeSessionsByTaskID.isEmpty {
+                stopTicker()
+            }
+        }
+    }
+
+    private func playCompletionChime() {
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            NSSound(named: "Glass")?.play()
+        }
+    }
+
     private func startTicker() {
         stopTicker()
         tickTask = Task { [weak self] in
@@ -664,6 +872,7 @@ final class TimerEngine {
                 if let sessionID = self.activeSession?.id {
                     self.recordHeartbeat(sessionID: sessionID, date: now)
                 }
+                self.processPomodoroTick()
             }
         }
     }
