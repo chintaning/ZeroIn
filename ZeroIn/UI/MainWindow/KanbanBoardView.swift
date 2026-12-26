@@ -762,25 +762,11 @@ struct KanbanStatusCustomizerSheet: View {
 
             // Add new status row
             HStack(spacing: 8) {
-                Menu {
-                    ForEach(BoardStatus.symbolOptions, id: \.self) { symbol in
-                        Button {
-                            newStatusSymbol = symbol
-                        } label: {
-                            Label(symbol, systemImage: symbol)
-                        }
-                    }
-                } label: {
-                    Image(systemName: newStatusSymbol)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 30, height: 28)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
+                StatusSymbolPickerButton(
+                    selectedSymbol: newStatusSymbol,
+                    isRoundedRect: true,
+                    onSelect: { newStatusSymbol = $0 }
+                )
 
                 TextField("New status name (e.g. In Review, Blocked)...", text: $newStatusTitle)
                     .textFieldStyle(.plain)
@@ -810,24 +796,11 @@ struct KanbanStatusCustomizerSheet: View {
                     let ordered = statusStore.orderedStatuses
                     ForEach(ordered) { item in
                         HStack(spacing: 8) {
-                            Menu {
-                                ForEach(BoardStatus.symbolOptions, id: \.self) { symbol in
-                                    Button {
-                                        statusStore.updateStatus(id: item.id, symbolName: symbol)
-                                    } label: {
-                                        Label(symbol, systemImage: symbol)
-                                    }
-                                }
-                            } label: {
-                                Image(systemName: item.symbolName)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(.primary)
-                                    .frame(width: 26, height: 26)
-                                    .background(Circle().fill(Color.primary.opacity(0.06)))
-                            }
-                            .menuStyle(.button)
-                            .buttonStyle(.plain)
-                            .menuIndicator(.hidden)
+                            StatusSymbolPickerButton(
+                                selectedSymbol: item.symbolName,
+                                isRoundedRect: false,
+                                onSelect: { statusStore.updateStatus(id: item.id, symbolName: $0) }
+                            )
 
                             TextField(
                                 "Status name",
@@ -911,6 +884,74 @@ struct KanbanStatusCustomizerSheet: View {
     private func addNewStatus() {
         if statusStore.addStatus(title: newStatusTitle, symbolName: newStatusSymbol) != nil {
             newStatusTitle = ""
+        }
+    }
+}
+
+private struct StatusSymbolPickerButton: View {
+    @Environment(ThemeManager.self) private var themeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    let selectedSymbol: String
+    let isRoundedRect: Bool
+    let onSelect: (String) -> Void
+
+    @State private var isPresented = false
+
+    private let columns = Array(repeating: GridItem(.fixed(32), spacing: 6), count: 5)
+
+    var body: some View {
+        Button {
+            isPresented.toggle()
+        } label: {
+            Image(systemName: selectedSymbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: isRoundedRect ? 30 : 26, height: isRoundedRect ? 28 : 26)
+                .background(
+                    Group {
+                        if isRoundedRect {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(ZeroInUI.cardSurface(for: colorScheme))
+                        } else {
+                            Circle()
+                                .fill(Color.primary.opacity(0.06))
+                        }
+                    }
+                )
+                .overlay(
+                    Group {
+                        if isRoundedRect {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                        }
+                    }
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+            LazyVGrid(columns: columns, spacing: 6) {
+                ForEach(BoardStatus.symbolOptions, id: \.self) { symbol in
+                    let isSelected = symbol == selectedSymbol
+                    Button {
+                        onSelect(symbol)
+                        isPresented = false
+                    } label: {
+                        Image(systemName: symbol)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(isSelected ? themeManager.accentForeground(for: colorScheme) : .primary)
+                            .frame(width: 32, height: 32)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(isSelected ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.06))
+                            )
+                            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(10)
         }
     }
 }
