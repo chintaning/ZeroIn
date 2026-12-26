@@ -15,8 +15,6 @@ struct ProjectSheetView: View {
     @State private var isPinned: Bool
     @State private var defaultPriority: TaskPriority
     @State private var autoMatchKeyword: String
-    @State private var customIconInput = ""
-    @State private var projectIcons: [String] = ProjectIconPalette.allIcons
     @FocusState private var isNameFocused: Bool
 
     init(project: Project? = nil) {
@@ -78,9 +76,7 @@ struct ProjectSheetView: View {
                         .foregroundStyle(.tertiary)
 
                     HStack(spacing: 9) {
-                        Image(systemName: iconName)
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(.primary)
+                        ProjectIconPickerButton(selectedIcon: $iconName)
 
                         TextField("Project name...", text: $name)
                             .textFieldStyle(.plain)
@@ -102,70 +98,6 @@ struct ProjectSheetView: View {
                 .background(
                     RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                         .fill(ZeroInUI.cardSurface(for: colorScheme))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                        .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                )
-
-                // Icon Picker Bento Card
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text("ICON")
-                            .font(.caption2.weight(.bold))
-                            .tracking(0.8)
-                            .foregroundStyle(.tertiary)
-                        Spacer()
-                    }
-
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
-                        ForEach(projectIcons, id: \.self) { symbol in
-                            let isSelected = iconName == symbol
-                            Button {
-                                withAnimation(.snappy(duration: 0.16)) {
-                                    iconName = symbol
-                                }
-                            } label: {
-                                Image(systemName: symbol)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(isSelected ? themeManager.accentForeground(for: colorScheme) : .secondary)
-                                    .frame(width: 34, height: 30)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .fill(isSelected ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.05))
-                                    )
-                                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
-                    HStack(spacing: 6) {
-                        TextField("Add SF Symbol (e.g. film, globe)...", text: $customIconInput)
-                            .textFieldStyle(.plain)
-                            .font(.caption)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5.5)
-                            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
-                            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
-                            .onSubmit(addCustomProjectIcon)
-
-                        Button("Add") {
-                            addCustomProjectIcon()
-                        }
-                        .buttonStyle(.plain)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(themeManager.accentForeground(for: colorScheme))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5.5)
-                        .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
-                        .disabled(customIconInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-                .padding(14)
-                .background(
-                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                        .fill(ZeroInUI.bentoSurface(for: colorScheme))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
@@ -337,11 +269,90 @@ struct ProjectSheetView: View {
         }
         dismiss()
     }
+}
 
-    private func addCustomProjectIcon() {
+private struct ProjectIconPickerButton: View {
+    @Environment(ThemeManager.self) private var themeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    @Binding var selectedIcon: String
+
+    @State private var isPresented = false
+    @State private var customIconInput = ""
+    @State private var icons: [String] = ProjectIconPalette.allIcons
+
+    private let columns = Array(repeating: GridItem(.fixed(32), spacing: 6), count: 6)
+
+    var body: some View {
+        Button {
+            icons = ProjectIconPalette.allIcons
+            isPresented.toggle()
+        } label: {
+            Image(systemName: selectedIcon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help("Choose project icon")
+        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+            VStack(spacing: 8) {
+                LazyVGrid(columns: columns, spacing: 6) {
+                    ForEach(icons, id: \.self) { symbol in
+                        let isSelected = symbol == selectedIcon
+                        Button {
+                            selectedIcon = symbol
+                            isPresented = false
+                        } label: {
+                            Image(systemName: symbol)
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(isSelected ? themeManager.accentForeground(for: colorScheme) : .primary)
+                                .frame(width: 32, height: 32)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(isSelected ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.06))
+                                )
+                                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                HStack(spacing: 6) {
+                    TextField("SF Symbol...", text: $customIconInput)
+                        .textFieldStyle(.plain)
+                        .font(.caption)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .onSubmit(addCustomIcon)
+
+                    Button("Add") {
+                        addCustomIcon()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+                    .disabled(customIconInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .padding(10)
+            .frame(width: 242)
+        }
+    }
+
+    private func addCustomIcon() {
         guard let added = ProjectIconPalette.addCustomIcon(customIconInput) else { return }
-        projectIcons = ProjectIconPalette.allIcons
-        iconName = added
+        icons = ProjectIconPalette.allIcons
+        selectedIcon = added
         customIconInput = ""
+        isPresented = false
     }
 }
