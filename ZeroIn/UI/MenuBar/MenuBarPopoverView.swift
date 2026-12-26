@@ -254,6 +254,7 @@ struct MenuBarPopoverView: View {
     private var autoTrackingStatusBar: some View {
         let state = autoTrackingService.state
         let isPaused = autoTrackingService.isManuallyPaused
+        let isCompactStrip = timerEngine.activeTask != nil
         let statusText: String = {
             switch state {
             case .off: return "Auto tracking off"
@@ -334,15 +335,15 @@ struct MenuBarPopoverView: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.horizontal, isCompactStrip ? 4 : 10)
+        .padding(.vertical, isCompactStrip ? 2 : 6)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(ZeroInUI.cardSurface(for: colorScheme))
+                .fill(isCompactStrip ? Color.clear : ZeroInUI.cardSurface(for: colorScheme))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                .strokeBorder(isCompactStrip ? Color.clear : ZeroInUI.hairlineBorder, lineWidth: 1)
         )
     }
 
@@ -520,12 +521,13 @@ struct MenuBarPopoverView: View {
             .padding(.vertical, 7)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.primary.opacity(0.05))
+                    .fill(Color.primary.opacity(isQuickAddFocused ? 0.07 : 0.045))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(isQuickAddFocused ? Color.primary.opacity(0.55) : Color.primary.opacity(0.10), lineWidth: 1)
+                    .strokeBorder(isQuickAddFocused ? Color.primary.opacity(0.55) : Color.primary.opacity(0.10), lineWidth: isQuickAddFocused ? 1.25 : 1)
             )
+            .animation(.easeInOut(duration: 0.15), value: isQuickAddFocused)
 
             if !matchingProjectsForTag.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {

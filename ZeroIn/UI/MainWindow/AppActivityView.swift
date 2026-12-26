@@ -68,6 +68,10 @@ struct AppActivityView: View {
                 emptyState
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                appSummaryCards
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+
                 HStack(alignment: .top, spacing: 14) {
                     perAppTotalsPanel
                         .frame(width: 320)
@@ -140,14 +144,6 @@ struct AppActivityView: View {
             .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
             .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
 
-            if totalDayDuration > 0 {
-                HStack(spacing: 10) {
-                    statChip(label: "Total", value: TimeFormatting.formatCompact(totalDayDuration))
-                    statChip(label: "Apps", value: "\(appTotals.count)")
-                    statChip(label: "Sessions", value: "\(daySessions.count)")
-                }
-            }
-
             Spacer()
 
             // Quick Auto-Tracking status / toggle
@@ -193,18 +189,56 @@ struct AppActivityView: View {
         }
     }
 
-    private func statChip(label: String, value: String) -> some View {
-        HStack(spacing: 4) {
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.caption.monospacedDigit().weight(.semibold))
-                .foregroundStyle(.primary)
+    private var appSummaryCards: some View {
+        let accent = themeManager.accentFill(for: colorScheme)
+        let accentFg = themeManager.accentForeground(for: colorScheme)
+        let topAppName = appTotals.first?.appName ?? "—"
+        let dayLabel = calendar.isDateInToday(selectedDay) ? "Today" : selectedDay.formatted(.dateTime.month(.abbreviated).day())
+
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("App Time Recorded")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(accentFg.opacity(0.75))
+                Text(TimeFormatting.formatClock(totalDayDuration))
+                    .font(.system(size: 26, weight: .light, design: .rounded).monospacedDigit())
+                    .foregroundStyle(accentFg)
+                Text("\(dayLabel) · Top: \(topAppName)")
+                    .font(.caption2)
+                    .foregroundStyle(accentFg.opacity(0.72))
+                    .lineLimit(1)
+            }
+            .padding(14)
+            .frame(minWidth: 230, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous).fill(accent))
+
+            summaryBentoCard(title: "Apps Used", value: String(format: "%02d", appTotals.count), subtitle: "distinct apps", icon: "macwindow")
+            summaryBentoCard(title: "Sessions", value: String(format: "%02d", daySessions.count), subtitle: "recorded blocks", icon: "clock.arrow.circlepath")
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
-        .background(Capsule().fill(Color.primary.opacity(0.06)))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func summaryBentoCard(title: String, value: String, subtitle: String, icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Image(systemName: icon)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Text(value)
+                .font(.system(size: 24, weight: .light, design: .rounded).monospacedDigit())
+            Text(subtitle)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous).fill(ZeroInUI.bentoSurface(for: colorScheme)))
+        .overlay(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
     }
 
     private var statusButtonLabel: String {
@@ -235,7 +269,8 @@ struct AppActivityView: View {
                     ForEach(appTotals, id: \.bundleID) { item in
                         let ratio = min(1, max(0.04, item.duration / maxDuration))
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 6) {
+                            HStack(spacing: 8) {
+                                AppIconThumbnail(bundleID: item.bundleID, size: 18)
                                 Text(item.appName)
                                     .font(.callout.weight(.semibold))
                                     .lineLimit(1)
@@ -306,9 +341,7 @@ struct AppActivityView: View {
                     ForEach(daySessions) { session in
                         let duration = session.elapsedDuration(at: session.isRunning ? autoTrackingService.currentTime : .now)
                         HStack(spacing: 10) {
-                            Circle()
-                                .fill(session.isRunning ? Color.primary : Color.secondary.opacity(0.45))
-                                .frame(width: 6.5, height: 6.5)
+                            AppIconThumbnail(bundleID: session.bundleID, size: 20)
 
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(session.appName)
@@ -417,5 +450,40 @@ struct AppActivityView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 48)
+    }
+}
+
+private struct AppIconThumbnail: View {
+    let bundleID: String
+    let size: CGFloat
+
+    @MainActor
+    private static var iconCache: [String: NSImage] = [:]
+
+    private var appIcon: NSImage? {
+        if let cached = Self.iconCache[bundleID] {
+            return cached
+        }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            return nil
+        }
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        Self.iconCache[bundleID] = icon
+        return icon
+    }
+
+    var body: some View {
+        if let appIcon {
+            Image(nsImage: appIcon)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+        } else {
+            Image(systemName: "app.dashed")
+                .font(.system(size: size * 0.72))
+                .foregroundStyle(.secondary)
+                .frame(width: size, height: size)
+        }
     }
 }
