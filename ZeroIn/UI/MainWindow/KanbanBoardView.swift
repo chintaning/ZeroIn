@@ -897,11 +897,14 @@ private struct StatusSymbolPickerButton: View {
     let onSelect: (String) -> Void
 
     @State private var isPresented = false
+    @State private var customSymbolInput = ""
+    @State private var symbols: [String] = BoardStatus.allSymbolOptions
 
     private let columns = Array(repeating: GridItem(.fixed(32), spacing: 6), count: 5)
 
     var body: some View {
         Button {
+            symbols = BoardStatus.allSymbolOptions
             isPresented.toggle()
         } label: {
             Image(systemName: selectedSymbol)
@@ -931,27 +934,59 @@ private struct StatusSymbolPickerButton: View {
         }
         .buttonStyle(.plain)
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            LazyVGrid(columns: columns, spacing: 6) {
-                ForEach(BoardStatus.symbolOptions, id: \.self) { symbol in
-                    let isSelected = symbol == selectedSymbol
-                    Button {
-                        onSelect(symbol)
-                        isPresented = false
-                    } label: {
-                        Image(systemName: symbol)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(isSelected ? themeManager.accentForeground(for: colorScheme) : .primary)
-                            .frame(width: 32, height: 32)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(isSelected ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.06))
-                            )
-                            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            VStack(spacing: 8) {
+                LazyVGrid(columns: columns, spacing: 6) {
+                    ForEach(symbols, id: \.self) { symbol in
+                        let isSelected = symbol == selectedSymbol
+                        Button {
+                            onSelect(symbol)
+                            isPresented = false
+                        } label: {
+                            Image(systemName: symbol)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(isSelected ? themeManager.accentForeground(for: colorScheme) : .primary)
+                                .frame(width: 32, height: 32)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(isSelected ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.06))
+                                )
+                                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                HStack(spacing: 6) {
+                    TextField("SF Symbol...", text: $customSymbolInput)
+                        .textFieldStyle(.plain)
+                        .font(.caption)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
+                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .onSubmit(addCustomSymbol)
+
+                    Button("Add") {
+                        addCustomSymbol()
                     }
                     .buttonStyle(.plain)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
                 }
             }
             .padding(10)
+            .frame(width: 210)
         }
+    }
+
+    private func addCustomSymbol() {
+        guard let added = BoardStatus.addCustomSymbol(customSymbolInput) else { return }
+        symbols = BoardStatus.allSymbolOptions
+        onSelect(added)
+        customSymbolInput = ""
+        isPresented = false
     }
 }

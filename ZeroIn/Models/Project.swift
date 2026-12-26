@@ -1,8 +1,11 @@
+import AppKit
 import Foundation
 import SwiftData
 
 enum ProjectIconPalette {
     static let defaultIcon = "folder.fill"
+    private static let customIconsKey = "zeroin.project.customIcons"
+
     static let icons: [String] = [
         "folder.fill",
         "bolt.fill",
@@ -15,8 +18,47 @@ enum ProjectIconPalette {
         "chart.bar.fill",
         "flag.fill",
         "star.fill",
-        "tray.full.fill"
+        "tray.full.fill",
+        "film.fill",
+        "video.fill",
+        "camera.fill",
+        "music.note",
+        "globe",
+        "doc.text.fill",
+        "chevron.left.forwardslash.chevron.right",
+        "cube.fill",
+        "briefcase.fill",
+        "lightbulb.fill",
+        "target",
+        "paperplane.fill"
     ]
+
+    static var customIcons: [String] {
+        UserDefaults.standard.stringArray(forKey: customIconsKey) ?? []
+    }
+
+    static var allIcons: [String] {
+        var combined = icons
+        for icon in customIcons where !combined.contains(icon) {
+            combined.append(icon)
+        }
+        return combined
+    }
+
+    @discardableResult
+    static func addCustomIcon(_ rawSymbol: String) -> String? {
+        let symbol = rawSymbol.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !symbol.isEmpty,
+              NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil else {
+            return nil
+        }
+        var current = customIcons
+        if !icons.contains(symbol) && !current.contains(symbol) {
+            current.append(symbol)
+            UserDefaults.standard.set(current, forKey: customIconsKey)
+        }
+        return symbol
+    }
 }
 
 @Model

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import SwiftUI
@@ -33,6 +34,8 @@ struct BoardStatus: Identifiable, Codable, Hashable, Sendable {
         BoardStatus(id: doneDefaultID, title: "Done", symbolName: "checkmark.circle.fill", builtInRawValue: TaskStatus.done.rawValue, sortOrder: 2),
     ]
 
+    private static let customSymbolsKey = "zeroin.status.customSymbols"
+
     static let symbolOptions: [String] = [
         "circle",
         "bolt.circle.fill",
@@ -44,7 +47,44 @@ struct BoardStatus: Identifiable, Codable, Hashable, Sendable {
         "tray.circle.fill",
         "flame.circle.fill",
         "checkmark.circle.fill",
+        "play.circle.fill",
+        "hourglass.circle.fill",
+        "exclamationmark.circle.fill",
+        "questionmark.circle.fill",
+        "paperplane.circle.fill",
+        "bookmark.circle.fill",
+        "star.circle.fill",
+        "tag.circle.fill",
+        "archivebox.circle.fill",
+        "arrow.triangle.2.circlepath.circle.fill"
     ]
+
+    static var customSymbols: [String] {
+        UserDefaults.standard.stringArray(forKey: customSymbolsKey) ?? []
+    }
+
+    static var allSymbolOptions: [String] {
+        var combined = symbolOptions
+        for symbol in customSymbols where !combined.contains(symbol) {
+            combined.append(symbol)
+        }
+        return combined
+    }
+
+    @discardableResult
+    static func addCustomSymbol(_ rawSymbol: String) -> String? {
+        let symbol = rawSymbol.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !symbol.isEmpty,
+              NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil else {
+            return nil
+        }
+        var current = customSymbols
+        if !symbolOptions.contains(symbol) && !current.contains(symbol) {
+            current.append(symbol)
+            UserDefaults.standard.set(current, forKey: customSymbolsKey)
+        }
+        return symbol
+    }
 }
 
 @Observable

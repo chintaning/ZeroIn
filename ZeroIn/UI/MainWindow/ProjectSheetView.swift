@@ -15,6 +15,8 @@ struct ProjectSheetView: View {
     @State private var isPinned: Bool
     @State private var defaultPriority: TaskPriority
     @State private var autoMatchKeyword: String
+    @State private var customIconInput = ""
+    @State private var projectIcons: [String] = ProjectIconPalette.allIcons
     @FocusState private var isNameFocused: Bool
 
     init(project: Project? = nil) {
@@ -108,13 +110,16 @@ struct ProjectSheetView: View {
 
                 // Icon Picker Bento Card
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("ICON")
-                        .font(.caption2.weight(.bold))
-                        .tracking(0.8)
-                        .foregroundStyle(.tertiary)
+                    HStack {
+                        Text("ICON")
+                            .font(.caption2.weight(.bold))
+                            .tracking(0.8)
+                            .foregroundStyle(.tertiary)
+                        Spacer()
+                    }
 
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
-                        ForEach(ProjectIconPalette.icons, id: \.self) { symbol in
+                        ForEach(projectIcons, id: \.self) { symbol in
                             let isSelected = iconName == symbol
                             Button {
                                 withAnimation(.snappy(duration: 0.16)) {
@@ -133,6 +138,28 @@ struct ProjectSheetView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                    }
+
+                    HStack(spacing: 6) {
+                        TextField("Add SF Symbol (e.g. film, globe)...", text: $customIconInput)
+                            .textFieldStyle(.plain)
+                            .font(.caption)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5.5)
+                            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
+                            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                            .onSubmit(addCustomProjectIcon)
+
+                        Button("Add") {
+                            addCustomProjectIcon()
+                        }
+                        .buttonStyle(.plain)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5.5)
+                        .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+                        .disabled(customIconInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
                 .padding(14)
@@ -200,20 +227,23 @@ struct ProjectSheetView: View {
 
                     Divider().opacity(0.35)
 
-                    HStack(spacing: 8) {
-                        Label("Auto-Match", systemImage: "macwindow")
-                            .font(.callout.weight(.medium))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        TextField("App or window keyword...", text: $autoMatchKeyword)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Label("Auto-Match", systemImage: "macwindow")
+                                .font(.callout.weight(.medium))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("Comma-separated")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                        TextField("App or window keywords (e.g. Xcode, Client_Reel)...", text: $autoMatchKeyword)
                             .textFieldStyle(.plain)
-                            .font(.caption)
-                            .multilineTextAlignment(.trailing)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .frame(maxWidth: 175)
-                            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                            .font(.callout)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
                     }
                 }
                 .padding(14)
@@ -306,5 +336,12 @@ struct ProjectSheetView: View {
             }
         }
         dismiss()
+    }
+
+    private func addCustomProjectIcon() {
+        guard let added = ProjectIconPalette.addCustomIcon(customIconInput) else { return }
+        projectIcons = ProjectIconPalette.allIcons
+        iconName = added
+        customIconInput = ""
     }
 }
