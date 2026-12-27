@@ -822,7 +822,7 @@ private struct MenuBarTaskRow: View {
     }
 
     private var accentColor: Color {
-        themeManager.accentColor
+        task.project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
     }
 
     var body: some View {
@@ -849,7 +849,7 @@ private struct MenuBarTaskRow: View {
                         if let project = task.project {
                             HStack(spacing: 4) {
                                 Circle()
-                                    .fill(Color.primary.opacity(0.55))
+                                    .fill(Color(hex: project.colorHex))
                                     .frame(width: 5.5, height: 5.5)
                                 Text(project.name)
                                     .lineLimit(1)
@@ -1030,7 +1030,7 @@ private struct MenuBarBentoTile: View {
     let onExpand: () -> Void
 
     private var accentColor: Color {
-        themeManager.accentColor
+        project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
     }
 
     private var totalDuration: TimeInterval {
@@ -1044,7 +1044,7 @@ private struct MenuBarBentoTile: View {
                 HStack(spacing: 6) {
                     Image(systemName: project?.iconName ?? "tray")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(project != nil ? accentColor : .secondary)
 
                     Text(title)
                         .font(.system(.caption, design: .rounded).weight(.bold))

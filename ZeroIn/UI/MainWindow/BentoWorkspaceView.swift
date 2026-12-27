@@ -1627,12 +1627,13 @@ private struct ProjectBentoTile: View {
                         .foregroundStyle(.tertiary)
                 }
 
+                let tileAccent = project.map { Color(hex: $0.colorHex) } ?? accentColor
                 Text("\(tasks.count)")
                     .font(.caption2.monospacedDigit().weight(.bold))
-                    .foregroundStyle(accentColor)
+                    .foregroundStyle(tileAccent)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
-                    .background(Capsule().fill(accentColor.opacity(0.14)))
+                    .background(Capsule().fill(tileAccent.opacity(0.14)))
 
                 Spacer()
 

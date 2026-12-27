@@ -137,7 +137,8 @@ final class MenuBarController: NSObject {
                 : activeTask.title
             let pillImage = renderMenuBarPillImage(
                 title: titleLabel,
-                timeText: timeText
+                timeText: timeText,
+                dotColor: activeTask.project.map { NSColor(Color(hex: $0.colorHex)) }
             )
             button.attributedTitle = NSAttributedString(string: "")
             button.image = pillImage
@@ -151,7 +152,7 @@ final class MenuBarController: NSObject {
         }
     }
 
-    private func renderMenuBarPillImage(title: String, timeText: String) -> NSImage {
+    private func renderMenuBarPillImage(title: String, timeText: String, dotColor: NSColor? = nil) -> NSImage {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let displayTitle = trimmed.isEmpty ? "Focusing" : trimmed
 
@@ -189,10 +190,10 @@ final class MenuBarController: NSObject {
             pillPath.lineWidth = 0.85
             pillPath.stroke()
 
-            // Pulsing-style solid white dot
+            // Pulsing-style solid dot (project color when assigned)
             let dotY = (height - dotSize) / 2
             let dotRect = NSRect(x: horizontalPadding, y: dotY, width: dotSize, height: dotSize)
-            NSColor.white.setFill()
+            (dotColor ?? NSColor.white).setFill()
             NSBezierPath(ovalIn: dotRect).fill()
 
             // Task title (truncated if needed)

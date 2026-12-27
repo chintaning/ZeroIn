@@ -295,7 +295,11 @@ struct TaskDetailView: View {
                         }
                     }
                 } label: {
-                    inspectorMenuPill(task.project?.name ?? "Unassigned", symbol: task.project?.iconName ?? "tray")
+                    inspectorMenuPill(
+                        task.project?.name ?? "Unassigned",
+                        symbol: task.project?.iconName ?? "tray",
+                        symbolTint: task.project.map { Color(hex: $0.colorHex) } ?? .secondary
+                    )
                 }
                 .menuStyle(.button)
                 .buttonStyle(.plain)
