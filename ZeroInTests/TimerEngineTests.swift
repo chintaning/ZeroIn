@@ -427,5 +427,11 @@ final class TimerEngineTests: XCTestCase {
         engine.performUndo()
         XCTAssertFalse(task.isArchived)
         XCTAssertNil(engine.undoToast)
+
+        engine.deleteTask(task)
+        XCTAssertNotNil(engine.undoToast)
+        engine.performUndo()
+        let refetched = try persistence.container.mainContext.fetch(FetchDescriptor<TaskItem>())
+        XCTAssertTrue(refetched.contains(where: { $0.id == task.id }))
     }
 }

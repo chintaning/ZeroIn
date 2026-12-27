@@ -687,9 +687,11 @@ struct CalendarTimelineView: View {
 
         return HStack(spacing: 0) {
             Text(now.formatted(date: .omitted, time: .shortened))
-                .font(.system(size: 9, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: 8.5, weight: .bold, design: .rounded).monospacedDigit())
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(themeManager.accentForeground(for: colorScheme))
-                .padding(.horizontal, 5.5)
+                .padding(.horizontal, 5)
                 .padding(.vertical, 1.5)
                 .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
 

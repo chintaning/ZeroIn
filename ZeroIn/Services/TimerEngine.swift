@@ -164,10 +164,42 @@ final class TimerEngine {
     private(set) var breakEndDate: Date?
 
     struct UndoToast: Identifiable, Equatable {
+        struct TaskSnapshot: Equatable {
+            struct SessionSnapshot: Equatable {
+                let startTime: Date
+                let endTime: Date?
+                let duration: TimeInterval
+            }
+
+            struct SubtaskSnapshot: Equatable {
+                let title: String
+                let isCompleted: Bool
+                let sortOrder: Int
+            }
+
+            let id: UUID
+            let title: String
+            let notes: String
+            let isCompleted: Bool
+            let completedAt: Date?
+            let priorityRawValue: Int
+            let statusRawValue: Int
+            let customStatusID: UUID?
+            let dueDate: Date?
+            let isToday: Bool
+            let sortOrder: Int
+            let createdAt: Date
+            let autoMatchKeyword: String
+            let projectID: UUID?
+            let sessions: [SessionSnapshot]
+            let subtasks: [SubtaskSnapshot]
+        }
+
         enum Action: Equatable {
             case completed(taskID: UUID, previousStatus: TaskStatus, previousCustomStatusID: UUID?)
             case reopened(taskID: UUID)
             case archived(taskID: UUID)
+            case deleted(TaskSnapshot)
         }
 
         let id = UUID()
@@ -587,6 +619,37 @@ final class TimerEngine {
         case .archived(let taskID):
             guard let task = tasks.first(where: { $0.id == taskID }) else { return }
             restoreFromArchive(task)
+        case .deleted(let snapshot):
+            let projects = (try? modelContext.fetch(FetchDescriptor<Project>())) ?? []
+            let project = snapshot.projectID.flatMap { pid in projects.first(where: { $0.id == pid }) }
+            let restored = TaskItem(
+                id: snapshot.id,
+                title: snapshot.title,
+                notes: snapshot.notes,
+                isCompleted: snapshot.isCompleted,
+                completedAt: snapshot.completedAt,
+                priority: TaskPriority(rawValue: snapshot.priorityRawValue) ?? .none,
+                status: TaskStatus(rawValue: snapshot.statusRawValue) ?? .todo,
+                dueDate: snapshot.dueDate,
+                isToday: snapshot.isToday,
+                sortOrder: snapshot.sortOrder,
+                createdAt: snapshot.createdAt,
+                project: project
+            )
+            restored.customStatusID = snapshot.customStatusID
+            restored.autoMatchKeyword = snapshot.autoMatchKeyword
+            modelContext.insert(restored)
+            for s in snapshot.sessions {
+                let session = TimeSession(startTime: s.startTime, endTime: s.endTime, duration: s.duration, task: restored)
+                modelContext.insert(session)
+                restored.sessions.append(session)
+            }
+            for sub in snapshot.subtasks {
+                let subtask = SubtaskItem(title: sub.title, isCompleted: sub.isCompleted, sortOrder: sub.sortOrder, task: restored)
+                modelContext.insert(subtask)
+                restored.subtasks.append(subtask)
+            }
+            saveContext()
         }
     }
 
@@ -601,6 +664,10 @@ final class TimerEngine {
     }
 
     func moveTask(_ task: TaskItem, to status: TaskStatus, insertAt targetIndex: Int? = nil, within columnTasks: [TaskItem] = []) {
+        let wasCompleted = task.isCompleted
+        let prevStatus = task.status
+        let prevCustomID = task.customStatusID
+
         if status == .done, isRunning(task) {
             pause(task: task)
         }
@@ -624,6 +691,12 @@ final class TimerEngine {
         }
 
         saveContext()
+        if status == .done && !wasCompleted {
+            presentUndoToast(
+                message: "Completed \"\(task.title)\"",
+                action: .completed(taskID: task.id, previousStatus: prevStatus, previousCustomStatusID: prevCustomID)
+            )
+        }
     }
 
     func moveTask(_ task: TaskItem, to boardStatus: BoardStatus, insertAt targetIndex: Int? = nil, within columnTasks: [TaskItem] = []) {
@@ -790,8 +863,35 @@ final class TimerEngine {
         if isRunning(task) {
             pause(task: task)
         }
+        let snapshot = UndoToast.TaskSnapshot(
+            id: task.id,
+            title: task.title,
+            notes: task.notes,
+            isCompleted: task.isCompleted,
+            completedAt: task.completedAt,
+            priorityRawValue: task.priorityRawValue,
+            statusRawValue: task.statusRawValue,
+            customStatusID: task.customStatusID,
+            dueDate: task.dueDate,
+            isToday: task.isToday,
+            sortOrder: task.sortOrder,
+            createdAt: task.createdAt,
+            autoMatchKeyword: task.autoMatchKeyword,
+            projectID: task.project?.id,
+            sessions: task.sessions.map {
+                .init(startTime: $0.startTime, endTime: $0.endTime, duration: $0.duration)
+            },
+            subtasks: task.subtasks.map {
+                .init(title: $0.title, isCompleted: $0.isCompleted, sortOrder: $0.sortOrder)
+            }
+        )
+        let title = task.title
         modelContext.delete(task)
         saveContext()
+        presentUndoToast(
+            message: "Deleted \"\(title)\"",
+            action: .deleted(snapshot)
+        )
     }
 
     func deleteProject(_ project: Project) {

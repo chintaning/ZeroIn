@@ -95,6 +95,7 @@ struct BentoWorkspaceView: View {
     @State private var sortOption: BentoSortOption = .defaultOrder
     @State private var pulseAnimation = false
     @State private var isShowingWrapUpSheet = false
+    @State private var undoKeyMonitor: Any?
     @FocusState private var isSearchFocused: Bool
 
     private var activeFilterCount: Int {
@@ -369,6 +370,7 @@ struct BentoWorkspaceView: View {
             if let toast = timerEngine.undoToast {
                 undoToastPill(toast)
                     .padding(.bottom, (timerEngine.activeTask != nil || timerEngine.isOnBreak) ? 74 : 16)
+                    .zIndex(100)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
@@ -388,6 +390,27 @@ struct BentoWorkspaceView: View {
             DispatchQueue.main.async {
                 isSearchFocused = false
                 NSApp.keyWindow?.makeFirstResponder(nil)
+            }
+            if undoKeyMonitor == nil {
+                undoKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                    let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+                    if mods == .command,
+                       event.charactersIgnoringModifiers?.lowercased() == "z",
+                       !isEditingText(),
+                       timerEngine.undoToast != nil {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            timerEngine.performUndo()
+                        }
+                        return nil
+                    }
+                    return event
+                }
+            }
+        }
+        .onDisappear {
+            if let undoKeyMonitor {
+                NSEvent.removeMonitor(undoKeyMonitor)
+                self.undoKeyMonitor = nil
             }
         }
         .sheet(isPresented: $isShowingWrapUpSheet) {
