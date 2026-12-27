@@ -20,6 +20,7 @@ struct TaskDetailView: View {
     @State private var newSubtaskTitle = ""
     @State private var statusStore = BoardStatusStore.shared
     @State private var isShowingStatusCustomizer = false
+    @State private var isGeneratingSubtasks = false
 
     private var isRunning: Bool {
         timerEngine.isRunning(task)
@@ -409,18 +410,28 @@ struct TaskDetailView: View {
                 Spacer()
                 if IntelligenceService.shared.isEnabled {
                     Button {
+                        guard !isGeneratingSubtasks else { return }
+                        isGeneratingSubtasks = true
                         Task { @MainActor in
+                            defer { isGeneratingSubtasks = false }
                             let steps = await IntelligenceService.shared.generateSubtasks(for: task.title, notes: task.notes)
-                            let existing = Set(task.subtasks.map { $0.title.lowercased() })
-                            for step in steps where !existing.contains(step.lowercased()) {
+                            var existing = Set(
+                                task.subtasks.map {
+                                    $0.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                                }
+                            )
+                            for step in steps {
+                                let normalized = step.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                                guard !normalized.isEmpty, !existing.contains(normalized) else { continue }
+                                existing.insert(normalized)
                                 _ = timerEngine.addSubtask(title: step, to: task)
                             }
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: "sparkles")
+                            Image(systemName: isGeneratingSubtasks ? "hourglass" : "sparkles")
                                 .font(.system(size: 9.5, weight: .semibold))
-                            Text("AI Breakdown")
+                            Text(isGeneratingSubtasks ? "Breaking down..." : "AI Breakdown")
                                 .font(.caption2.weight(.semibold))
                         }
                         .foregroundStyle(.primary)
@@ -429,6 +440,7 @@ struct TaskDetailView: View {
                         .background(Capsule().fill(Color.primary.opacity(0.08)))
                     }
                     .buttonStyle(.plain)
+                    .disabled(isGeneratingSubtasks)
                     .help("Break task into subtasks with AI")
                 }
                 if let label = task.subtaskProgressLabel {

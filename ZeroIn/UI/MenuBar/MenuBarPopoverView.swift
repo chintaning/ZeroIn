@@ -467,13 +467,19 @@ struct MenuBarPopoverView: View {
                 Spacer(minLength: 8)
 
                 VStack(alignment: .trailing, spacing: 6) {
-                    Text(TimeFormatting.formatClock(
-                        timerEngine.focusMode == .pomodoro
-                            ? timerEngine.pomodoroRemaining
-                            : timerEngine.activeTaskCumulativeElapsed
-                    ))
+                    let heroDuration: TimeInterval = {
+                        if timerEngine.focusMode == .pomodoro {
+                            if timerEngine.isRunning(activeTask) {
+                                return timerEngine.pomodoroRemaining
+                            }
+                            let lastElapsed = activeTask.sessions.last?.elapsedDuration(at: timerEngine.currentTime) ?? 0
+                            return max(0, timerEngine.pomodoroTotalDuration - lastElapsed)
+                        }
+                        return activeTask.totalDuration(at: timerEngine.currentTime)
+                    }()
+
+                    Text(TimeFormatting.formatClock(heroDuration))
                         .font(.system(size: 23, weight: .light, design: .rounded).monospacedDigit())
-                        .contentTransition(.numericText())
                         .foregroundStyle(accentFg)
 
                     HStack(spacing: 6) {

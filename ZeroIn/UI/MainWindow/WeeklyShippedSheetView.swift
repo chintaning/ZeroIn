@@ -103,6 +103,7 @@ struct WeeklyShippedSheetView: View {
 
     @State private var weekAnchor: Date = .now
     @State private var didCopyMarkdown = false
+    @State private var isGeneratingStandup = false
 
     private var summary: WeeklyShippedSummary {
         WeeklyShippedSummary.build(weekAnchor: weekAnchor, tasks: allTasks, sessions: allSessions)
@@ -186,16 +187,19 @@ struct WeeklyShippedSheetView: View {
 
                 if IntelligenceService.shared.isEnabled {
                     Button {
+                        guard !isGeneratingStandup else { return }
+                        isGeneratingStandup = true
                         Task { @MainActor in
                             let report = await IntelligenceService.shared.generateWeeklyShippedReport(summary: summary)
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(report, forType: .string)
+                            isGeneratingStandup = false
                             didCopyMarkdown = true
                             try? await Task.sleep(for: .seconds(2))
                             didCopyMarkdown = false
                         }
                     } label: {
-                        Label("AI Standup", systemImage: "sparkles")
+                        Label(isGeneratingStandup ? "Generating..." : "AI Standup", systemImage: isGeneratingStandup ? "hourglass" : "sparkles")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.primary)
                             .padding(.horizontal, 12)
@@ -204,6 +208,7 @@ struct WeeklyShippedSheetView: View {
                             .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
                     }
                     .buttonStyle(TactileButtonStyle())
+                    .disabled(isGeneratingStandup)
                 }
 
                 Spacer()

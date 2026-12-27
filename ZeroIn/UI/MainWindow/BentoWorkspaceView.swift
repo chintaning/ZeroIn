@@ -1498,13 +1498,19 @@ struct BentoWorkspaceView: View {
                 .fill(accentFg.opacity(0.22))
                 .frame(width: 1, height: 20)
 
-            Text(TimeFormatting.formatClock(
-                timerEngine.focusMode == .pomodoro
-                    ? timerEngine.pomodoroRemaining
-                    : timerEngine.activeTaskCumulativeElapsed
-            ))
+            let dockDuration: TimeInterval = {
+                if timerEngine.focusMode == .pomodoro {
+                    if timerEngine.isRunning(activeTask) {
+                        return timerEngine.pomodoroRemaining
+                    }
+                    let lastElapsed = activeTask.sessions.last?.elapsedDuration(at: timerEngine.currentTime) ?? 0
+                    return max(0, timerEngine.pomodoroTotalDuration - lastElapsed)
+                }
+                return activeTask.totalDuration(at: timerEngine.currentTime)
+            }()
+
+            Text(TimeFormatting.formatClock(dockDuration))
             .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
-            .contentTransition(.numericText())
             .foregroundStyle(accentFg)
 
             HStack(spacing: 6) {
