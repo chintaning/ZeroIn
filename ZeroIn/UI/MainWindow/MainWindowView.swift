@@ -101,12 +101,9 @@ struct MainWindowView: View {
                     }
                     .frame(width: 340)
                     .frame(maxHeight: .infinity)
-                    .background(ZeroInUI.cardSurface(for: colorScheme))
-                    .overlay(alignment: .leading) {
-                        Rectangle()
-                            .fill(ZeroInUI.hairlineBorder)
-                            .frame(width: 1)
-                    }
+                    .liquidGlassCard(cornerRadius: 20)
+                    .padding(.vertical, 10)
+                    .padding(.trailing, 10)
                     .shadow(color: .black.opacity(0.16), radius: 14, x: -4)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
@@ -275,7 +272,7 @@ struct MainWindowView: View {
             themeSwitcherFooter
                 .padding(12)
         }
-        .background(ZeroInUI.sidebarSurface(for: colorScheme))
+        .background(VisualEffectBackdrop(material: .sidebar, blendingMode: .behindWindow))
     }
 
     private var collapsedSidebarPill: some View {
@@ -390,14 +387,7 @@ struct MainWindowView: View {
         .padding(.vertical, 12)
         .padding(.horizontal, 9)
         .frame(width: 54)
-        .background(
-            Capsule()
-                .fill(ZeroInUI.sidebarSurface(for: colorScheme))
-        )
-        .overlay(
-            Capsule()
-                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-        )
+        .liquidGlassCapsule(interactive: false)
         .shadow(color: .black.opacity(colorScheme == .dark ? 0.28 : 0.08), radius: 14, y: 4)
     }
 

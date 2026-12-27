@@ -159,14 +159,7 @@ struct WrapUpTodaySheetView: View {
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                    .fill(ZeroInUI.bentoSurface(for: colorScheme))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                    .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-            )
+            .liquidGlassCard(cornerRadius: ZeroInUI.cardCornerRadius)
         } else {
             ScrollView {
                 LazyVStack(spacing: 8) {

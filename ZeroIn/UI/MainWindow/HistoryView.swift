@@ -237,8 +237,7 @@ struct HistoryView: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.primary)
                         .frame(width: 32, height: 32)
-                        .background(Circle().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                        .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .liquidGlassCircle()
                 }
                 .buttonStyle(.plain)
                 .help("Toggle Sidebar")
@@ -587,12 +586,7 @@ struct HistoryView: View {
                                 }
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
-                                .background(
-                                    Capsule().fill(ZeroInUI.cardSurface(for: colorScheme))
-                                )
-                                .overlay(
-                                    Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                                )
+                                .liquidGlassCapsule(interactive: false)
                             }
                         }
                     }
@@ -886,14 +880,7 @@ struct HistoryView: View {
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-                        .background(
-                            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                                .fill(ZeroInUI.cardSurface(for: colorScheme))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                        )
+                        .liquidGlassCard(cornerRadius: ZeroInUI.cardCornerRadius)
                         .contextMenu {
                             if task.isArchived {
                                 Button {

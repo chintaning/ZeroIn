@@ -744,8 +744,7 @@ struct MenuBarPopoverView: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                    .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                    .liquidGlassCapsule()
                     .contentShape(Capsule())
                 }
                 .menuStyle(.button)

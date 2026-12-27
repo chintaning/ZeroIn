@@ -114,14 +114,7 @@ struct NewTaskSheetView: View {
                     }
                 }
                 .padding(14)
-                .background(
-                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                        .fill(ZeroInUI.cardSurface(for: colorScheme))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                        .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                )
+                .liquidGlassCard(cornerRadius: ZeroInUI.cardCornerRadius)
 
                 // Metadata Bento Card
                 VStack(alignment: .leading, spacing: 12) {
@@ -262,14 +255,7 @@ struct NewTaskSheetView: View {
                     }
                 }
                 .padding(14)
-                .background(
-                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                        .fill(ZeroInUI.bentoSurface(for: colorScheme))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                        .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                )
+                .liquidGlassCard(cornerRadius: ZeroInUI.cardCornerRadius)
 
                 // Footer Actions
                 HStack(spacing: 10) {

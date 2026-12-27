@@ -387,14 +387,7 @@ struct FocusQueueView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(ZeroInUI.bentoSurface(for: colorScheme).opacity(0.55))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-        )
+        .liquidGlassCard(cornerRadius: 10, interactive: true)
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .onTapGesture {
             selectedTask = task

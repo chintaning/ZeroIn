@@ -81,8 +81,7 @@ struct AutoTagChipsEditor: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            .liquidGlassCard(cornerRadius: 8)
         }
     }
 

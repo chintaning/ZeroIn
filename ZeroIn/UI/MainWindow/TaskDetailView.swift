@@ -565,8 +565,7 @@ struct TaskDetailView: View {
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 5.5)
-        .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .liquidGlassCapsule()
         .contentShape(Capsule())
     }
 

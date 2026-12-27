@@ -52,8 +52,7 @@ struct KanbanBoardView: View {
                             .foregroundStyle(.primary)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                            .liquidGlassCapsule()
                             .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
@@ -857,8 +856,7 @@ struct KanbanStatusCustomizerSheet: View {
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 7)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .liquidGlassCard(cornerRadius: 10)
                     }
                 }
             }
@@ -877,7 +875,7 @@ struct KanbanStatusCustomizerSheet: View {
         }
         .padding(18)
         .frame(width: 440)
-        .background(ZeroInUI.canvasBackground(for: colorScheme))
+        .background(VisualEffectBackdrop(material: .popover, blendingMode: .behindWindow))
     }
 
     private func addNewStatus() {

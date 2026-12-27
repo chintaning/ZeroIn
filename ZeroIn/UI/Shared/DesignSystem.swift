@@ -61,8 +61,52 @@ enum ZeroInUI {
     }
 }
 
+struct WindowGlassConfigurator: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async {
+            if let window = view.window {
+                window.isOpaque = false
+                window.backgroundColor = .clear
+                window.titlebarAppearsTransparent = true
+            }
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        DispatchQueue.main.async {
+            if let window = nsView.window {
+                window.isOpaque = false
+                window.backgroundColor = .clear
+                window.titlebarAppearsTransparent = true
+            }
+        }
+    }
+}
+
+struct GlassContainer<Content: View>: View {
+    let spacing: CGFloat
+    @ViewBuilder let content: () -> Content
+
+    init(spacing: CGFloat = 12, @ViewBuilder content: @escaping () -> Content) {
+        self.spacing = spacing
+        self.content = content
+    }
+
+    var body: some View {
+        if #available(macOS 26.0, *) {
+            GlassEffectContainer(spacing: spacing) {
+                content()
+            }
+        } else {
+            content()
+        }
+    }
+}
+
 struct VisualEffectBackdrop: NSViewRepresentable {
-    var material: NSVisualEffectView.Material = .underWindowBackground
+    var material: NSVisualEffectView.Material = .hudWindow
     var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
     var state: NSVisualEffectView.State = .active
 
@@ -121,13 +165,16 @@ struct AmbientBoardBackground: View {
 
     var body: some View {
         ZStack {
-            VisualEffectBackdrop(material: .underWindowBackground, blendingMode: .behindWindow)
+            WindowGlassConfigurator()
+                .allowsHitTesting(false)
 
-            ZeroInUI.canvasBackground(for: colorScheme)
+            VisualEffectBackdrop(material: .hudWindow, blendingMode: .behindWindow)
+
+            (colorScheme == .dark ? Color.black.opacity(0.14) : Color.white.opacity(0.12))
 
             RadialGradient(
                 colors: [
-                    Color.white.opacity(colorScheme == .dark ? 0.08 : 0.35),
+                    Color.white.opacity(colorScheme == .dark ? 0.08 : 0.30),
                     Color.clear
                 ],
                 center: .topLeading,
@@ -213,10 +260,7 @@ struct StatusPill: View {
         .foregroundStyle(accent)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(
-            Capsule()
-                .fill(accent.opacity(0.13))
-        )
+        .liquidGlassCapsule(interactive: false, tint: accent.opacity(0.14))
     }
 }
 
@@ -235,9 +279,6 @@ struct ProjectBadge: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(
-            Capsule()
-                .fill(Color.primary.opacity(0.07))
-        )
+        .liquidGlassCapsule(interactive: false)
     }
 }

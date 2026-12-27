@@ -458,7 +458,7 @@ struct CalendarTimelineView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
-            .background(ZeroInUI.canvasBackground(for: colorScheme).opacity(0.55))
+            .liquidGlassCard(cornerRadius: 12)
 
             Divider().opacity(0.35)
 
@@ -1373,8 +1373,7 @@ private struct ManualTimelineLogSheet: View {
                     }
                 }
                 .padding(12)
-                .background(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius).fill(ZeroInUI.cardSurface(for: colorScheme)))
-                .overlay(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .liquidGlassCard(cornerRadius: ZeroInUI.cardCornerRadius)
 
                 HStack {
                     Spacer()

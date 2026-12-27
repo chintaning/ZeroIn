@@ -303,7 +303,8 @@ struct BentoWorkspaceView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        GlassContainer(spacing: 14) {
+            ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
                 topBar
                     .padding(.top, 36)
@@ -382,6 +383,7 @@ struct BentoWorkspaceView: View {
                 breakDockCard
                     .padding(.bottom, 16)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
             }
         }
         .animation(.snappy(duration: 0.22), value: timerEngine.activeTask?.id)
@@ -623,8 +625,7 @@ struct BentoWorkspaceView: View {
                     }
                 }
                 .padding(3)
-                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .liquidGlassCapsule()
             }
 
             Spacer(minLength: 4)
@@ -653,8 +654,7 @@ struct BentoWorkspaceView: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .liquidGlassCapsule(interactive: false)
 
                 // Filter & Sort Menu Pill
                 Menu {
@@ -721,14 +721,10 @@ struct BentoWorkspaceView: View {
                     .foregroundStyle(activeFilterCount > 0 ? themeManager.accentForeground(for: colorScheme) : .primary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6.5)
-                    .background(
-                        Capsule().fill(
-                            activeFilterCount > 0
-                                ? themeManager.accentFill(for: colorScheme)
-                                : ZeroInUI.cardSurface(for: colorScheme)
-                        )
+                    .liquidGlassCapsule(
+                        interactive: true,
+                        tint: activeFilterCount > 0 ? themeManager.accentFill(for: colorScheme).opacity(0.65) : nil
                     )
-                    .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
@@ -745,8 +741,7 @@ struct BentoWorkspaceView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: 30, height: 30)
-                    .background(Circle().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                    .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                    .liquidGlassCircle()
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -765,8 +760,7 @@ struct BentoWorkspaceView: View {
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 6.5)
-                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .liquidGlassCapsule()
                 .contentShape(Capsule())
                 .fixedSize()
             }
@@ -887,8 +881,7 @@ struct BentoWorkspaceView: View {
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .liquidGlassCapsule()
 
                 Button("New Today Task") {
                     onNewTask(nil)
@@ -1132,8 +1125,7 @@ struct BentoWorkspaceView: View {
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
-                        .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .liquidGlassCapsule()
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -1164,8 +1156,7 @@ struct BentoWorkspaceView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 11)
                         .padding(.vertical, 6)
-                        .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .liquidGlassCapsule()
                     }
                 }
 
@@ -1230,14 +1221,7 @@ struct BentoWorkspaceView: View {
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                            .fill(ZeroInUI.bentoSurface(for: colorScheme))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                    )
+                    .liquidGlassCard(cornerRadius: ZeroInUI.heroCornerRadius)
 
                     // 3. Completed Count Tile
                     VStack(alignment: .leading, spacing: 12) {
@@ -1256,14 +1240,7 @@ struct BentoWorkspaceView: View {
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                            .fill(ZeroInUI.bentoSurface(for: colorScheme))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                    )
+                    .liquidGlassCard(cornerRadius: ZeroInUI.heroCornerRadius)
                 }
 
                 if tasks.isEmpty && completedTasks.isEmpty {
@@ -1740,15 +1717,16 @@ private struct BentoTaskChip: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isRunning ? accentColor.opacity(0.14) : ZeroInUI.cardSurface(for: colorScheme))
+        .liquidGlassCard(
+            cornerRadius: 10,
+            interactive: true,
+            tint: isRunning ? accentColor.opacity(0.16) : nil
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(
-                    isSelected ? accentColor.opacity(0.90) : (isRunning ? accentColor.opacity(0.5) : ZeroInUI.hairlineBorder),
-                    lineWidth: isSelected ? 1.5 : 1
+                    isSelected ? accentColor.opacity(0.90) : (isRunning ? accentColor.opacity(0.5) : Color.clear),
+                    lineWidth: isSelected ? 1.5 : (isRunning ? 1 : 0)
                 )
         )
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

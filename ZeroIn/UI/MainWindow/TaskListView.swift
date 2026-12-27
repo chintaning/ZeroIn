@@ -197,8 +197,7 @@ struct TaskListView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 32, height: 32)
-                    .background(Circle().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                    .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                    .liquidGlassCircle()
             }
             .buttonStyle(.plain)
             .help("Toggle Sidebar")
@@ -230,8 +229,7 @@ struct TaskListView: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                .overlay(Capsule().strokeBorder(color.opacity(0.35), lineWidth: 1))
+                .liquidGlassCapsule(interactive: false, tint: color.opacity(0.18))
             }
 
             Spacer(minLength: 8)
@@ -258,8 +256,7 @@ struct TaskListView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            .liquidGlassCapsule(interactive: false)
 
             // Global + New Task Button
             Button {
@@ -301,8 +298,7 @@ struct TaskListView: View {
                 }
             }
             .padding(3)
-            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            .liquidGlassCapsule()
         }
         .padding(.horizontal, 18)
         .padding(.top, 14)
@@ -398,14 +394,7 @@ struct TaskListView: View {
             .padding(14)
             .frame(width: 190, alignment: .leading)
             .frame(maxHeight: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                    .fill(ZeroInUI.bentoSurface(for: colorScheme))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                    .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-            )
+            .liquidGlassCard(cornerRadius: ZeroInUI.heroCornerRadius)
 
             // Active / Actions Bento Card
             VStack(alignment: .leading, spacing: 8) {
@@ -433,14 +422,7 @@ struct TaskListView: View {
             .padding(14)
             .frame(width: 165, alignment: .leading)
             .frame(maxHeight: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                    .fill(ZeroInUI.bentoSurface(for: colorScheme))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                    .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-            )
+            .liquidGlassCard(cornerRadius: ZeroInUI.heroCornerRadius)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 18)
@@ -472,8 +454,7 @@ struct TaskListView: View {
                 }
             }
             .padding(3)
-            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            .liquidGlassCapsule()
 
             Spacer()
         }

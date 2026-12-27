@@ -36,6 +36,7 @@ struct ZeroInApp: App {
     var body: some Scene {
         Window("ZeroIn", id: "main") {
             MainWindowView()
+                .background(WindowGlassConfigurator())
                 .environment(timerEngine)
                 .environment(autoTrackingService)
                 .environment(themeManager)
@@ -85,6 +86,7 @@ struct ZeroInApp: App {
 
         Settings {
             SettingsView()
+                .background(WindowGlassConfigurator())
                 .environment(timerEngine)
                 .environment(autoTrackingService)
                 .environment(themeManager)

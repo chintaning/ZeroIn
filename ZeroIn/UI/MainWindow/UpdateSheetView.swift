@@ -140,14 +140,7 @@ struct UpdateSheetView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                .fill(ZeroInUI.cardSurface(for: colorScheme))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-        )
+        .liquidGlassCard(cornerRadius: ZeroInUI.cardCornerRadius)
     }
 
     @ViewBuilder

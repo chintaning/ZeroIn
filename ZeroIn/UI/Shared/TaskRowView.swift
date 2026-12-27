@@ -116,17 +116,18 @@ struct TaskRowView: View {
         }
         .padding(.vertical, isCompact ? 4 : 12)
         .padding(.horizontal, isCompact ? 6 : 16)
-        .background(
-            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                .fill(isRunning ? accentColor.opacity(0.14) : ZeroInUI.bentoSurface(for: colorScheme))
+        .liquidGlassCard(
+            cornerRadius: ZeroInUI.cardCornerRadius,
+            interactive: true,
+            tint: isRunning ? accentColor.opacity(0.16) : nil
         )
         .overlay(
             RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                 .strokeBorder(
                     isSelected
                         ? accentColor.opacity(0.90)
-                        : (isRunning ? accentColor.opacity(0.5) : (isHovered ? Color.primary.opacity(0.18) : ZeroInUI.hairlineBorder)),
-                    lineWidth: isSelected ? 1.75 : 1
+                        : (isRunning ? accentColor.opacity(0.5) : Color.clear),
+                    lineWidth: isSelected ? 1.75 : (isRunning ? 1 : 0)
                 )
         )
         .scaleEffect(isHovered && !isSelected ? 1.004 : 1.0)
