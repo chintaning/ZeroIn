@@ -200,6 +200,9 @@ struct QuickAddSpotlightView: View {
                     startImmediately: startImmediately
                 )
                 if let created {
+                    if ai.estimatedMinutes > 0 {
+                        created.estimatedMinutes = ai.estimatedMinutes
+                    }
                     if !ai.autoMatchKeywords.isEmpty && created.autoMatchKeyword.isEmpty {
                         created.autoMatchKeyword = ai.autoMatchKeywords.joined(separator: ", ")
                     }

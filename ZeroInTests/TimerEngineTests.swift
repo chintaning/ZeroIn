@@ -467,4 +467,23 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertEqual(normalTask.sessions[0].startTime, cal.date(byAdding: .minute, value: 70, to: baseDay)!)
         XCTAssertEqual(normalTask.sessions[0].endTime, cal.date(byAdding: .minute, value: 100, to: baseDay)!)
     }
+
+    func testAutoPlanDayRespectsTaskEstimatedMinutes() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let baseDay = cal.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 10, minute: 0))!
+        now = baseDay
+
+        let quickTask = engine.createTask(rawInput: "Quick reply", markToday: true, priority: .high)!
+        quickTask.estimatedMinutes = 15
+
+        let deepTask = engine.createTask(rawInput: "Deep build", markToday: true, priority: .medium)!
+        deepTask.estimatedMinutes = 60
+
+        let planned = engine.autoPlanDay(targetDay: baseDay, bufferMinutes: 5, calendar: cal)
+
+        XCTAssertEqual(planned, 2)
+        XCTAssertEqual(quickTask.sessions.first?.duration, 15 * 60)
+        XCTAssertEqual(deepTask.sessions.first?.duration, 60 * 60)
+    }
 }

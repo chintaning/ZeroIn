@@ -330,6 +330,43 @@ struct TaskDetailView: View {
             Divider().opacity(0.3)
 
             HStack {
+                Text("Estimate")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Menu {
+                    Button {
+                        task.estimatedMinutes = 0
+                        timerEngine.saveContext()
+                    } label: {
+                        Label("Auto", systemImage: task.estimatedMinutes == 0 ? "checkmark" : "")
+                    }
+                    Divider()
+                    ForEach([15, 30, 45, 60, 90, 120], id: \.self) { mins in
+                        Button {
+                            task.estimatedMinutes = mins
+                            timerEngine.saveContext()
+                        } label: {
+                            let label = mins >= 60 ? (mins % 60 == 0 ? "\(mins / 60)h" : "\(mins / 60)h \(mins % 60)m") : "\(mins)m"
+                            Label(label, systemImage: task.estimatedMinutes == mins ? "checkmark" : "")
+                        }
+                    }
+                } label: {
+                    let estLabel: String = {
+                        let m = task.estimatedMinutes
+                        if m <= 0 { return "Auto" }
+                        return m >= 60 ? (m % 60 == 0 ? "\(m / 60)h" : "\(m / 60)h \(m % 60)m") : "\(m)m"
+                    }()
+                    inspectorMenuPill(estLabel, symbol: "clock", symbolTint: .secondary)
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+            }
+
+            Divider().opacity(0.3)
+
+            HStack {
                 Text("Focus Today")
                     .foregroundStyle(.secondary)
                 Spacer()

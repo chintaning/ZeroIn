@@ -1007,7 +1007,6 @@ final class TimerEngine {
             earliestStart = workStart
         }
 
-        let blockDuration = TimeInterval(max(15, blockMinutes) * 60)
         let bufferDuration = TimeInterval(max(0, bufferMinutes) * 60)
         let stepDuration: TimeInterval = 15 * 60
 
@@ -1015,6 +1014,16 @@ final class TimerEngine {
         var plannedCount = 0
 
         for task in candidates {
+            let taskMinutes: Int
+            if task.estimatedMinutes > 0 {
+                taskMinutes = task.estimatedMinutes
+            } else if IntelligenceService.shared.isEnabled {
+                taskMinutes = IntelligenceService.shared.estimateMinutesHeuristic(title: task.title, notes: task.notes)
+            } else {
+                taskMinutes = blockMinutes
+            }
+            let blockDuration = TimeInterval(max(15, taskMinutes) * 60)
+
             while cursor.addingTimeInterval(blockDuration) <= workEnd {
                 let candidateEnd = cursor.addingTimeInterval(blockDuration)
                 let overlapping = busyIntervals.first { interval in

@@ -88,6 +88,7 @@ final class TaskItem {
     var archivedAt: Date? = nil
     var restoredFromArchiveAt: Date? = nil
     var autoMatchKeyword: String = ""
+    var estimatedMinutes: Int = 0
     var project: Project?
 
     @Relationship(deleteRule: .cascade, inverse: \TimeSession.task)
