@@ -209,6 +209,8 @@ struct WrapUpTodaySheetView: View {
                                 } label: {
                                     Label("Tomorrow", systemImage: "calendar.badge.plus")
                                         .font(.caption2.weight(.semibold))
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
                                         .foregroundStyle(.primary)
                                         .padding(.horizontal, 9)
                                         .padding(.vertical, 5)
@@ -224,6 +226,8 @@ struct WrapUpTodaySheetView: View {
                                 } label: {
                                     Label("Backlog", systemImage: "tray.and.arrow.down")
                                         .font(.caption2.weight(.semibold))
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
                                         .foregroundStyle(.secondary)
                                         .padding(.horizontal, 9)
                                         .padding(.vertical, 5)
