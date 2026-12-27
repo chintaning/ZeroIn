@@ -434,4 +434,37 @@ final class TimerEngineTests: XCTestCase {
         let refetched = try persistence.container.mainContext.fetch(FetchDescriptor<TaskItem>())
         XCTAssertTrue(refetched.contains(where: { $0.id == task.id }))
     }
+
+    func testAutoPlanDaySchedulesUnscheduledTodayTasksWithoutOverlappingBusyBlocks() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let baseDay = cal.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 10, minute: 0))!
+        now = baseDay
+
+        let highTask = engine.createTask(rawInput: "High Priority", markToday: true, priority: .high)!
+        let normalTask = engine.createTask(rawInput: "Normal Task", markToday: true, priority: .none)!
+        let alreadyScheduled = engine.createTask(rawInput: "Already Planned", markToday: true)!
+        let completedTask = engine.createTask(rawInput: "Done Task", markToday: true)!
+        engine.toggleCompletion(for: completedTask)
+
+        // Busy block 10:00 - 10:30 for alreadyScheduled
+        let busyStart = baseDay
+        let busyEnd = cal.date(byAdding: .minute, value: 30, to: busyStart)!
+        engine.addManualSession(to: alreadyScheduled, startTime: busyStart, endTime: busyEnd)
+
+        let planned = engine.autoPlanDay(targetDay: baseDay, blockMinutes: 30, bufferMinutes: 5, calendar: cal)
+
+        XCTAssertEqual(planned, 2)
+        XCTAssertEqual(highTask.sessions.count, 1)
+        XCTAssertEqual(normalTask.sessions.count, 1)
+        XCTAssertEqual(completedTask.sessions.count, 0)
+
+        // High priority placed at 10:35 - 11:05 (after 10:00-10:30 + 5m buffer)
+        XCTAssertEqual(highTask.sessions[0].startTime, cal.date(byAdding: .minute, value: 35, to: baseDay)!)
+        XCTAssertEqual(highTask.sessions[0].endTime, cal.date(byAdding: .minute, value: 65, to: baseDay)!)
+
+        // Normal task placed at 11:10 - 11:40 (after 11:05 + 5m buffer)
+        XCTAssertEqual(normalTask.sessions[0].startTime, cal.date(byAdding: .minute, value: 70, to: baseDay)!)
+        XCTAssertEqual(normalTask.sessions[0].endTime, cal.date(byAdding: .minute, value: 100, to: baseDay)!)
+    }
 }

@@ -110,6 +110,7 @@ struct CalendarTimelineView: View {
     @State private var pendingManualLogSlot: ManualLogSlot?
     @State private var resizingSessionID: UUID?
     @State private var resizingEndMinute: Int?
+    @State private var autoPlanFeedback: String?
     private enum SidebarTaskScope: String, CaseIterable, Identifiable {
         case all = "All"
         case today = "Today"
@@ -313,6 +314,41 @@ struct CalendarTimelineView: View {
             }
 
             Spacer()
+
+            // 1-Click Auto-Plan Day
+            Button {
+                let targetDay: Date
+                if mode == .day {
+                    targetDay = anchorDate
+                } else {
+                    targetDay = calendar.isDate(anchorDate, equalTo: .now, toGranularity: .weekOfYear) ? .now : anchorDate
+                }
+                let count = timerEngine.autoPlanDay(targetDay: targetDay, calendar: calendar)
+                withAnimation(.snappy(duration: 0.2)) {
+                    autoPlanFeedback = count > 0 ? "Planned \(count)" : "Nothing to plan"
+                }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(2.5))
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        autoPlanFeedback = nil
+                    }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(autoPlanFeedback ?? "Auto-Plan")
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(TactileButtonStyle())
+            .help("Automatically schedule unscheduled Today & due tasks into open time slots")
 
             // Day / Week / Month switcher
             HStack(spacing: 2) {

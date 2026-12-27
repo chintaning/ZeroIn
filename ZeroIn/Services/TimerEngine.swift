@@ -931,6 +931,117 @@ final class TimerEngine {
         return session
     }
 
+    @discardableResult
+    func autoPlanDay(
+        targetDay: Date? = nil,
+        blockMinutes: Int = 30,
+        bufferMinutes: Int = 5,
+        workStartHour: Int = 9,
+        workEndHour: Int = 21,
+        calendar: Calendar = .current
+    ) -> Int {
+        let now = dateProvider()
+        let day = targetDay ?? now
+        let startOfDay = calendar.startOfDay(for: day)
+        guard let endOfDay = calendar.date(byAdding: .day, value: 1, to: startOfDay),
+              let workStart = calendar.date(bySettingHour: workStartHour, minute: 0, second: 0, of: startOfDay),
+              let workEnd = calendar.date(bySettingHour: workEndHour, minute: 0, second: 0, of: startOfDay) else {
+            return 0
+        }
+
+        let allTasks = (try? modelContext.fetch(FetchDescriptor<TaskItem>())) ?? []
+        let allSessions = (try? modelContext.fetch(FetchDescriptor<TimeSession>())) ?? []
+
+        // Busy intervals already on targetDay
+        var busyIntervals: [(start: Date, end: Date)] = allSessions.compactMap { session in
+            let sEnd = session.endTime ?? now
+            guard sEnd > startOfDay, session.startTime < endOfDay else { return nil }
+            return (max(startOfDay, session.startTime), min(endOfDay, sEnd))
+        }
+
+        // Tasks already having a block on targetDay
+        let scheduledTaskIDs = Set(
+            allSessions.compactMap { session -> UUID? in
+                let sEnd = session.endTime ?? now
+                guard sEnd > startOfDay, session.startTime < endOfDay else { return nil }
+                return session.task?.id
+            }
+        )
+
+        let candidates = allTasks.filter { task in
+            guard !task.isCompleted, !task.isArchived, !scheduledTaskIDs.contains(task.id) else {
+                return false
+            }
+            if task.isIncludedInToday { return true }
+            if let due = task.dueDate {
+                return calendar.isDate(due, inSameDayAs: startOfDay) || due < startOfDay
+            }
+            return false
+        }
+        .sorted { lhs, rhs in
+            if lhs.isIncludedInToday != rhs.isIncludedInToday {
+                return lhs.isIncludedInToday
+            }
+            if lhs.priority.rawValue != rhs.priority.rawValue {
+                return lhs.priority.rawValue > rhs.priority.rawValue
+            }
+            if lhs.sortOrder != rhs.sortOrder {
+                return lhs.sortOrder < rhs.sortOrder
+            }
+            return lhs.createdAt < rhs.createdAt
+        }
+
+        guard !candidates.isEmpty else { return 0 }
+
+        // Start from next 15-minute boundary if planning today
+        let earliestStart: Date
+        if calendar.isDate(startOfDay, inSameDayAs: now) {
+            let comps = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: now)
+            let minute = comps.minute ?? 0
+            let roundedMinute = ((minute + 14) / 15) * 15
+            let baseHour = (comps.hour ?? 0) + (roundedMinute >= 60 ? 1 : 0)
+            let finalMinute = roundedMinute % 60
+            let roundedNow = calendar.date(bySettingHour: min(23, baseHour), minute: finalMinute, second: 0, of: startOfDay) ?? now
+            earliestStart = max(workStart, roundedNow)
+        } else {
+            earliestStart = workStart
+        }
+
+        let blockDuration = TimeInterval(max(15, blockMinutes) * 60)
+        let bufferDuration = TimeInterval(max(0, bufferMinutes) * 60)
+        let stepDuration: TimeInterval = 15 * 60
+
+        var cursor = earliestStart
+        var plannedCount = 0
+
+        for task in candidates {
+            while cursor.addingTimeInterval(blockDuration) <= workEnd {
+                let candidateEnd = cursor.addingTimeInterval(blockDuration)
+                let overlapping = busyIntervals.first { interval in
+                    cursor < interval.end && candidateEnd > interval.start
+                }
+                if let conflict = overlapping {
+                    // Jump past the conflicting block (aligned to 5m)
+                    let nextTime = conflict.end.addingTimeInterval(bufferDuration)
+                    cursor = max(cursor.addingTimeInterval(stepDuration), nextTime)
+                } else {
+                    let session = TimeSession(startTime: cursor, endTime: candidateEnd, task: task)
+                    modelContext.insert(session)
+                    task.sessions.append(session)
+                    busyIntervals.append((cursor, candidateEnd))
+                    plannedCount += 1
+                    cursor = candidateEnd.addingTimeInterval(bufferDuration)
+                    break
+                }
+            }
+        }
+
+        if plannedCount > 0 {
+            saveContext()
+        }
+        return plannedCount
+    }
+
     func saveContext() {
         try? modelContext.save()
     }
