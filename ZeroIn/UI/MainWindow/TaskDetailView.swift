@@ -422,7 +422,9 @@ struct TaskDetailView: View {
                             )
                             for step in steps {
                                 let normalized = step.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                                guard !normalized.isEmpty, !existing.contains(normalized) else { continue }
+                                guard !normalized.isEmpty,
+                                      !existing.contains(normalized),
+                                      !Self.isNearDuplicateSubtask(normalized, existing: existing) else { continue }
                                 existing.insert(normalized)
                                 _ = timerEngine.addSubtask(title: step, to: task)
                             }
@@ -688,5 +690,29 @@ struct TaskDetailView: View {
                 timerEngine.saveContext()
             }
         )
+    }
+
+    private static func isNearDuplicateSubtask(_ candidate: String, existing: Set<String>) -> Bool {
+        let candidateTokens = Set(
+            candidate
+                .components(separatedBy: CharacterSet.alphanumerics.inverted)
+                .filter { $0.count >= 3 }
+        )
+        guard !candidateTokens.isEmpty else { return false }
+
+        for item in existing {
+            let itemTokens = Set(
+                item
+                    .components(separatedBy: CharacterSet.alphanumerics.inverted)
+                    .filter { $0.count >= 3 }
+            )
+            guard !itemTokens.isEmpty else { continue }
+            let overlap = candidateTokens.intersection(itemTokens).count
+            let minCount = min(candidateTokens.count, itemTokens.count)
+            if minCount > 0 && Double(overlap) / Double(minCount) >= 0.6 {
+                return true
+            }
+        }
+        return false
     }
 }
