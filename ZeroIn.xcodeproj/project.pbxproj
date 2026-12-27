@@ -57,6 +57,9 @@
 		FC905B06C9C40F8BF682C5AF /* QuickAddSpotlightView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 589C21A3307568B6530F20B1 /* QuickAddSpotlightView.swift */; };
 		FD0536AFBF8132F9E602C5DE /* TimerEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93E61C20869C80D4FC099E10 /* TimerEngineTests.swift */; };
 		FFEF6012BAC73796300F8347 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 511ABC2D7E6CF93E8D931478 /* NotificationService.swift */; };
+		A10000000000000000000001 /* IntelligenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* IntelligenceService.swift */; };
+		A10000000000000000000002 /* ZeroInAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* ZeroInAppIntents.swift */; };
+		A10000000000000000000003 /* IntelligenceServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* IntelligenceServiceTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -88,6 +91,9 @@
 		511ABC2D7E6CF93E8D931478 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		589C21A3307568B6530F20B1 /* QuickAddSpotlightView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAddSpotlightView.swift; sourceTree = "<group>"; };
 		5CBBDB1CF41079115D49C642 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		A20000000000000000000001 /* IntelligenceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntelligenceService.swift; sourceTree = "<group>"; };
+		A20000000000000000000002 /* ZeroInAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZeroInAppIntents.swift; sourceTree = "<group>"; };
+		A20000000000000000000003 /* IntelligenceServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntelligenceServiceTests.swift; sourceTree = "<group>"; };
 		5F13501296AFC50A727A21CC /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarController.swift; sourceTree = "<group>"; };
 		6062782EB92C1ED5639AAB48 /* HistoryAndFormattingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryAndFormattingTests.swift; sourceTree = "<group>"; };
 		63B1E2A90328AE56EA617836 /* QuickAddSpotlightController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAddSpotlightController.swift; sourceTree = "<group>"; };
@@ -199,6 +205,7 @@
 				F880027D15FA4EF96F271C77 /* NotificationServiceTests.swift */,
 				F3FD24552BF96B66435233BA /* CalendarTimelineTests.swift */,
 				D3E4F5A6B7C89980716A5B61 /* AutoTrackingServiceTests.swift */,
+				A20000000000000000000003 /* IntelligenceServiceTests.swift */,
 			);
 			path = ZeroInTests;
 			sourceTree = "<group>";
@@ -235,6 +242,8 @@
 				0BAB67BC0A1886FDE868EFD2 /* HotKeyService.swift */,
 				33E09AD43D200E42DEAAAFF3 /* HistoryExporter.swift */,
 				7DC12BA3C5FCBF95667F3C6D /* UpdateService.swift */,
+				A20000000000000000000001 /* IntelligenceService.swift */,
+				A20000000000000000000002 /* ZeroInAppIntents.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -394,6 +403,8 @@
 				6184408D9AF909DD84B57E39 /* HotKeyService.swift in Sources */,
 				428E36DD0C183E880494FCBF /* HistoryExporter.swift in Sources */,
 				8D8331C4EAF9E3739621C17C /* UpdateService.swift in Sources */,
+				A10000000000000000000001 /* IntelligenceService.swift in Sources */,
+				A10000000000000000000002 /* ZeroInAppIntents.swift in Sources */,
 				00859F04E4FA00417A522667 /* ColorPalette.swift in Sources */,
 				4BFBC91BC557537E92CF2E0E /* DesignSystem.swift in Sources */,
 				8E3F3BF66BFC167C536F3761 /* TaskRowView.swift in Sources */,
@@ -430,6 +441,7 @@
 				3FE88E1A460FBEF960E31BF8 /* NotificationServiceTests.swift in Sources */,
 				8CD06BB60BAC482D092057D7 /* CalendarTimelineTests.swift in Sources */,
 				C3D4E5F6A7B80910213A4B61 /* AutoTrackingServiceTests.swift in Sources */,
+				A10000000000000000000003 /* IntelligenceServiceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -184,6 +184,28 @@ struct WeeklyShippedSheetView: View {
                 }
                 .buttonStyle(.plain)
 
+                if IntelligenceService.shared.isEnabled {
+                    Button {
+                        Task { @MainActor in
+                            let report = await IntelligenceService.shared.generateWeeklyShippedReport(summary: summary)
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(report, forType: .string)
+                            didCopyMarkdown = true
+                            try? await Task.sleep(for: .seconds(2))
+                            didCopyMarkdown = false
+                        }
+                    } label: {
+                        Label("AI Standup", systemImage: "sparkles")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                    }
+                    .buttonStyle(TactileButtonStyle())
+                }
+
                 Spacer()
 
                 Button {

@@ -96,6 +96,8 @@ struct BentoWorkspaceView: View {
     @State private var pulseAnimation = false
     @State private var isShowingWrapUpSheet = false
     @State private var undoKeyMonitor: Any?
+    @State private var aiSearchAnswer: String?
+    @State private var isRunningAISearch = false
     @FocusState private var isSearchFocused: Bool
 
     private var activeFilterCount: Int {
@@ -313,6 +315,42 @@ struct BentoWorkspaceView: View {
                 Divider()
                     .opacity(0.45)
 
+                if let aiSearchAnswer, !aiSearchAnswer.isEmpty {
+                    HStack(spacing: 8) {
+                        Image(systemName: "sparkles")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text(aiSearchAnswer)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
+                        Spacer()
+                        Button {
+                            withAnimation(.easeOut(duration: 0.15)) {
+                                self.aiSearchAnswer = nil
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(ZeroInUI.cardSurface(for: colorScheme))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                    )
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
                 Group {
                     if activeTab == .history {
                         HistoryView(showSidebarToggle: false)
@@ -477,6 +515,25 @@ struct BentoWorkspaceView: View {
         selectedTask = list[nextIndex]
     }
 
+    private func runAISearch() {
+        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, IntelligenceService.shared.isEnabled, !isRunningAISearch else { return }
+        isRunningAISearch = true
+        let tasksSnapshot = allTasks.filter { !$0.isArchived }
+        let sessionsSnapshot = allSessions
+        Task { @MainActor in
+            let result = await IntelligenceService.shared.semanticSearchAndAnswer(
+                query: trimmed,
+                tasks: tasksSnapshot,
+                sessions: sessionsSnapshot
+            )
+            withAnimation(.snappy(duration: 0.2)) {
+                aiSearchAnswer = result.answer
+            }
+            isRunningAISearch = false
+        }
+    }
+
     private func selectTab(_ tab: BentoWorkspaceTab) {
         withAnimation(.snappy(duration: 0.22)) {
             activeTab = tab
@@ -636,14 +693,29 @@ struct BentoWorkspaceView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                    TextField("Filter tiles & tasks...", text: $searchText)
+                    TextField("Filter or ask AI...", text: $searchText)
                         .textFieldStyle(.plain)
                         .font(.callout)
                         .frame(minWidth: 105, idealWidth: 145, maxWidth: 170)
                         .focused($isSearchFocused)
+                        .onSubmit {
+                            runAISearch()
+                        }
                     if !searchText.isEmpty {
+                        if IntelligenceService.shared.isEnabled {
+                            Button {
+                                runAISearch()
+                            } label: {
+                                Image(systemName: isRunningAISearch ? "hourglass" : "sparkles")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Ask AI / Semantic Search")
+                        }
                         Button {
                             searchText = ""
+                            aiSearchAnswer = nil
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.caption)

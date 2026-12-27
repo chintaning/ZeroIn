@@ -244,6 +244,20 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Apple Intelligence") {
+                Toggle(
+                    "Enable AI task parsing, search & summaries",
+                    isOn: Binding(
+                        get: { IntelligenceService.shared.isEnabled },
+                        set: { IntelligenceService.shared.isEnabled = $0 }
+                    )
+                )
+
+                Text(IntelligenceService.shared.availabilityStatusText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Updates") {
                 Toggle("Automatically check for updates", isOn: autoCheckBinding)
 

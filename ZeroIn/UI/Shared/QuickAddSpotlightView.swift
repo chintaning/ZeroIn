@@ -12,9 +12,16 @@ struct QuickAddSpotlightView: View {
     )
     private var activeTasks: [TaskItem]
 
+    @Query(
+        filter: #Predicate<Project> { !$0.isArchived },
+        sort: [SortDescriptor(\Project.sortOrder)]
+    )
+    private var projects: [Project]
+
     let onClose: () -> Void
 
     @State private var query = ""
+    @State private var isAIParsing = false
     @FocusState private var isFocused: Bool
 
     private var parsed: QuickAddResult {
@@ -173,13 +180,46 @@ struct QuickAddSpotlightView: View {
     }
 
     private func submit(startImmediately: Bool) {
-        guard canSubmit else { return }
-        _ = timerEngine.createTask(
-            rawInput: query,
-            markToday: parsed.dueDate == nil,
-            startImmediately: startImmediately
-        )
-        query = ""
-        onClose()
+        guard canSubmit, !isAIParsing else { return }
+        let raw = query
+        if IntelligenceService.shared.isEnabled {
+            isAIParsing = true
+            let projectNames = projects.map(\.name)
+            let projectsSnapshot = projects
+            Task { @MainActor in
+                let ai = await IntelligenceService.shared.parseNaturalLanguageTask(raw, existingProjects: projectNames)
+                let matchedProject = ai.projectName.flatMap { name in
+                    projectsSnapshot.first { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }
+                }
+                let created = timerEngine.createTask(
+                    rawInput: ai.title,
+                    defaultProject: matchedProject,
+                    markToday: ai.dueDate.map { Calendar.current.isDateInToday($0) } ?? (parsed.dueDate == nil),
+                    priority: ai.priority,
+                    dueDate: ai.dueDate,
+                    startImmediately: startImmediately
+                )
+                if let created {
+                    if !ai.autoMatchKeywords.isEmpty && created.autoMatchKeyword.isEmpty {
+                        created.autoMatchKeyword = ai.autoMatchKeywords.joined(separator: ", ")
+                    }
+                    for sub in ai.subtasks {
+                        _ = timerEngine.addSubtask(title: sub, to: created)
+                    }
+                    timerEngine.saveContext()
+                }
+                isAIParsing = false
+                query = ""
+                onClose()
+            }
+        } else {
+            _ = timerEngine.createTask(
+                rawInput: raw,
+                markToday: parsed.dueDate == nil,
+                startImmediately: startImmediately
+            )
+            query = ""
+            onClose()
+        }
     }
 }

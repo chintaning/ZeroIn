@@ -67,7 +67,34 @@ struct FocusQueueView: View {
 
                     if !nextTasks.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            sectionHeader(title: "QUEUE", count: nextTasks.count)
+                            HStack {
+                                sectionHeader(title: "QUEUE", count: nextTasks.count)
+                                Spacer()
+                                if IntelligenceService.shared.isEnabled && nextTasks.count > 1 {
+                                    Button {
+                                        let ranked = IntelligenceService.shared.rankFocusQueue(nextTasks)
+                                        withAnimation(.snappy(duration: 0.22)) {
+                                            for (idx, item) in ranked.enumerated() {
+                                                item.sortOrder = idx
+                                            }
+                                            timerEngine.saveContext()
+                                        }
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "sparkles")
+                                                .font(.system(size: 10, weight: .semibold))
+                                            Text("Smart Order")
+                                                .font(.caption2.weight(.semibold))
+                                        }
+                                        .foregroundStyle(.primary)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .background(Capsule().fill(Color.primary.opacity(0.08)))
+                                    }
+                                    .buttonStyle(TactileButtonStyle())
+                                    .help("Rank queue by urgency, priority, and momentum")
+                                }
+                            }
 
                             LazyVStack(spacing: 6) {
                                 ForEach(Array(nextTasks.enumerated()), id: \.element.id) { index, task in

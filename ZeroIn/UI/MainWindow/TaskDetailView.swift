@@ -407,6 +407,30 @@ struct TaskDetailView: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                 Spacer()
+                if IntelligenceService.shared.isEnabled {
+                    Button {
+                        Task { @MainActor in
+                            let steps = await IntelligenceService.shared.generateSubtasks(for: task.title, notes: task.notes)
+                            let existing = Set(task.subtasks.map { $0.title.lowercased() })
+                            for step in steps where !existing.contains(step.lowercased()) {
+                                _ = timerEngine.addSubtask(title: step, to: task)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 9.5, weight: .semibold))
+                            Text("AI Breakdown")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Color.primary.opacity(0.08)))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Break task into subtasks with AI")
+                }
                 if let label = task.subtaskProgressLabel {
                     Text(label)
                         .font(.caption2.monospacedDigit().weight(.semibold))

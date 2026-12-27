@@ -13,6 +13,8 @@ struct WrapUpTodaySheetView: View {
     @Query(sort: [SortDescriptor(\TimeSession.startTime, order: .reverse)])
     private var allSessions: [TimeSession]
 
+    @State private var aiCoachNote: String?
+
     private var todayTasks: [TaskItem] {
         allTasks.filter { !$0.isArchived && $0.isIncludedInToday }
     }
@@ -88,6 +90,7 @@ struct WrapUpTodaySheetView: View {
         }
     }
 
+    @ViewBuilder
     private var summaryRow: some View {
         HStack(spacing: 12) {
             summaryCard(
@@ -109,6 +112,37 @@ struct WrapUpTodaySheetView: View {
                 value: String(format: "%02d", remainingTodayTasks.count),
                 subtitle: remainingTodayTasks.isEmpty ? "all clear" : "to roll over",
                 inverted: false
+            )
+        }
+        .task {
+            guard IntelligenceService.shared.isEnabled, aiCoachNote == nil else { return }
+            let completed = todayTasks.filter(\.isCompleted)
+            aiCoachNote = await IntelligenceService.shared.generateDailyCoachSummary(
+                completed: completed,
+                remaining: remainingTodayTasks,
+                totalFocus: todayTrackedDuration
+            )
+        }
+
+        if let aiCoachNote, !aiCoachNote.isEmpty {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(aiCoachNote)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(ZeroInUI.cardSurface(for: colorScheme))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
             )
         }
     }
