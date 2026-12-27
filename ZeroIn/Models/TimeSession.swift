@@ -28,8 +28,10 @@ final class TimeSession {
     }
 
     func elapsedDuration(at referenceDate: Date = .now) -> TimeInterval {
-        if endTime != nil {
-            return max(0, duration)
+        guard startTime <= referenceDate else { return 0 }
+        if let endTime {
+            let effectiveEnd = min(endTime, referenceDate)
+            return max(0, min(duration, effectiveEnd.timeIntervalSince(startTime)))
         }
         return max(0, referenceDate.timeIntervalSince(startTime))
     }

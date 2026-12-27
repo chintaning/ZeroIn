@@ -76,4 +76,24 @@ final class HistoryAndFormattingTests: XCTestCase {
         XCTAssertTrue(md.contains("**ZeroIn:** 30m"))
         XCTAssertTrue(md.contains("| ZeroIn | Ship, v2 | 30:00 |"))
     }
+
+    func testFutureScheduledBlockCountsZeroTrackedTime() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let task = TaskItem(title: "Future Block")
+
+        let past = TimeSession(
+            startTime: now.addingTimeInterval(-3600),
+            endTime: now.addingTimeInterval(-1800),
+            task: task
+        )
+        let future = TimeSession(
+            startTime: now.addingTimeInterval(1800),
+            endTime: now.addingTimeInterval(5400),
+            task: task
+        )
+        task.sessions = [past, future]
+
+        XCTAssertEqual(future.elapsedDuration(at: now), 0)
+        XCTAssertEqual(task.totalDuration(at: now), 1800)
+    }
 }
