@@ -162,10 +162,13 @@ struct NewTaskSheetView: View {
                             }
                             .padding(.horizontal, 11)
                             .padding(.vertical, 5)
-                            .background(Capsule().fill(Color.primary.opacity(0.06)))
+                            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
                             .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                            .contentShape(Capsule())
                         }
-                        .menuStyle(.borderlessButton)
+                        .menuStyle(.button)
+                        .buttonStyle(.plain)
+                        .menuIndicator(.hidden)
                         .fixedSize()
                     }
 

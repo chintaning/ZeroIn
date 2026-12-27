@@ -804,6 +804,9 @@ struct BentoWorkspaceView: View {
                             .font(.system(size: 11, weight: .semibold))
                         Text(activeFilterCount > 0 ? "Filter (\(activeFilterCount))" : "Filter")
                             .font(.caption.weight(.semibold))
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .opacity(0.75)
                     }
                     .foregroundStyle(activeFilterCount > 0 ? themeManager.accentForeground(for: colorScheme) : .primary)
                     .padding(.horizontal, 10)
@@ -816,8 +819,11 @@ struct BentoWorkspaceView: View {
                         )
                     )
                     .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                    .contentShape(Capsule())
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
                 .fixedSize()
             }
 

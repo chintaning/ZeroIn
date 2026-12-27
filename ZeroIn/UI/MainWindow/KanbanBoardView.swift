@@ -351,8 +351,10 @@ private struct KanbanColumnView: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 22, height: 22)
                     .background(Circle().fill(Color.primary.opacity(0.04)))
+                    .contentShape(Circle())
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.button)
+            .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
         }
