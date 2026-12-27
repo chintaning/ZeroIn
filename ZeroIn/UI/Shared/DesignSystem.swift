@@ -50,10 +50,10 @@ enum ZeroInUI {
 }
 
 enum ZeroInMotion {
-    /// Cubic ease-in (100% ease-in, 0% ease-out): cubic-bezier(1.0, 0.0, 1.0, 1.0)
-    static let easeInCubic = Animation.timingCurve(1.0, 0.0, 1.0, 1.0, duration: 0.20)
-    static let fastEaseInCubic = Animation.timingCurve(1.0, 0.0, 1.0, 1.0, duration: 0.14)
-    static let panelEaseInCubic = Animation.timingCurve(1.0, 0.0, 1.0, 1.0, duration: 0.22)
+    /// Cubic ease-out (0% ease-in, 100% ease-out): cubic-bezier(0.0, 0.0, 0.0, 1.0)
+    static let easeInCubic = Animation.timingCurve(0.0, 0.0, 0.0, 1.0, duration: 0.22)
+    static let fastEaseInCubic = Animation.timingCurve(0.0, 0.0, 0.0, 1.0, duration: 0.15)
+    static let panelEaseInCubic = Animation.timingCurve(0.0, 0.0, 0.0, 1.0, duration: 0.26)
 }
 
 struct TactileInteractiveModifier: ViewModifier {
