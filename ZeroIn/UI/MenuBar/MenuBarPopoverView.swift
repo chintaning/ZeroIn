@@ -175,7 +175,7 @@ struct MenuBarPopoverView: View {
                             .background(Capsule().fill(Color.primary.opacity(0.06)))
                             .contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileButtonStyle())
                         .padding(.horizontal, 4)
 
                         LazyVStack(spacing: 2) {
@@ -183,13 +183,16 @@ struct MenuBarPopoverView: View {
                                 MenuBarTaskRow(task: task)
                             }
                         }
-                        .animation(.snappy(duration: 0.2), value: orderedTasksForDisplay.map(\.id))
+                        .animation(ZeroInMotion.easeInCubic, value: orderedTasksForDisplay.map(\.id))
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .transition(.opacity)
+                .transition(.asymmetric(
+                    insertion: .move(edge: .trailing).combined(with: .opacity),
+                    removal: .move(edge: .trailing).combined(with: .opacity)
+                ))
             } else {
                 ScrollView {
                     LazyVStack(spacing: 10) {
@@ -199,7 +202,7 @@ struct MenuBarPopoverView: View {
                                 title: group.title,
                                 tasks: group.tasks,
                                 onExpand: {
-                                    withAnimation(.snappy(duration: 0.2)) {
+                                    withAnimation(ZeroInMotion.easeInCubic) {
                                         if let project = group.project {
                                             filterUnassignedOnly = false
                                             selectedProjectID = project.id
@@ -212,12 +215,15 @@ struct MenuBarPopoverView: View {
                             )
                         }
                     }
-                    .animation(.snappy(duration: 0.2), value: orderedTasksForDisplay.map(\.id))
+                    .animation(ZeroInMotion.easeInCubic, value: orderedTasksForDisplay.map(\.id))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .transition(.opacity)
+                .transition(.asymmetric(
+                    insertion: .move(edge: .leading).combined(with: .opacity),
+                    removal: .move(edge: .leading).combined(with: .opacity)
+                ))
             }
 
             if autoTrackingService.isEnabled {

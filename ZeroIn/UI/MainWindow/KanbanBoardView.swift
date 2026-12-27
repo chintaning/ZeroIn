@@ -227,7 +227,7 @@ private struct KanbanColumnView: View {
                         }
                     }
                 }
-                .animation(.snappy(duration: 0.22), value: tasks.map(\.id))
+                .animation(ZeroInMotion.easeInCubic, value: tasks.map(\.id))
                 .padding(.horizontal, 6)
                 .padding(.top, 4)
                 .padding(.bottom, 12)
@@ -255,6 +255,8 @@ private struct KanbanColumnView: View {
                     lineWidth: isDropTargeted ? 1.5 : 1
                 )
         )
+        .scaleEffect(isDropTargeted ? 1.012 : 1.0)
+        .animation(ZeroInMotion.fastEaseInCubic, value: isDropTargeted)
         .dropDestination(for: String.self) { items, _ in
             handleDrop(items: items)
         } isTargeted: { targeted in
@@ -738,7 +740,7 @@ private struct KanbanCardView: View {
         .animation(.snappy(duration: 0.18), value: task.isCompleted)
         .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous))
         .onHover { hovering in
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+            withAnimation(ZeroInMotion.fastEaseInCubic) {
                 isHovered = hovering
             }
         }

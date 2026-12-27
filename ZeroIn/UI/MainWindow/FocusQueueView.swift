@@ -101,6 +101,7 @@ struct FocusQueueView: View {
                                     queueRow(task, position: index + 1)
                                 }
                             }
+                            .animation(ZeroInMotion.easeInCubic, value: nextTasks.map(\.id))
                         }
                     }
 
@@ -373,7 +374,7 @@ struct FocusQueueView: View {
         )
         .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .scaleEffect(isHovered && !isSelected ? 1.01 : 1.0)
-        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isHovered)
+        .animation(ZeroInMotion.fastEaseInCubic, value: isHovered)
         .onHover { hovering in
             hoveredTaskID = hovering ? task.id : (hoveredTaskID == task.id ? nil : hoveredTaskID)
         }

@@ -88,14 +88,14 @@ struct MainWindowView: View {
                     Color.black.opacity(colorScheme == .dark ? 0.35 : 0.12)
                         .ignoresSafeArea()
                         .onTapGesture {
-                            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                            withAnimation(ZeroInMotion.panelEaseInCubic) {
                                 self.selectedTask = nil
                             }
                         }
                         .transition(.opacity)
 
                     TaskDetailView(task: selectedTask) {
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                        withAnimation(ZeroInMotion.panelEaseInCubic) {
                             self.selectedTask = nil
                         }
                     }
@@ -120,7 +120,7 @@ struct MainWindowView: View {
                     )
                 }
             }
-            .animation(.spring(response: 0.32, dampingFraction: 0.82), value: selectedTask?.id)
+            .animation(ZeroInMotion.panelEaseInCubic, value: selectedTask?.id)
         }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {

@@ -99,6 +99,8 @@ struct BentoWorkspaceView: View {
     @State private var aiSearchAnswer: String?
     @State private var isRunningAISearch = false
     @FocusState private var isSearchFocused: Bool
+    @Namespace private var tabBarNamespace
+    @Namespace private var modeBarNamespace
 
     private var activeFilterCount: Int {
         var count = 0
@@ -637,7 +639,7 @@ struct BentoWorkspaceView: View {
                     let selectedFG: Color = colorScheme == .dark ? Color(hex: "#111827") : .white
 
                     Button {
-                        withAnimation(.snappy(duration: 0.2)) {
+                        withAnimation(ZeroInMotion.easeInCubic) {
                             expandedProjectID = nil
                             showingUnassignedExpanded = false
                             activeTab = tab
@@ -650,7 +652,13 @@ struct BentoWorkspaceView: View {
                             .foregroundStyle(isSelected ? selectedFG : .secondary)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .background(Capsule().fill(isSelected ? pillFill : Color.clear))
+                            .background {
+                                if isSelected {
+                                    Capsule()
+                                        .fill(pillFill)
+                                        .matchedGeometryEffect(id: "activeWorkspaceTab", in: tabBarNamespace)
+                                }
+                            }
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -665,7 +673,7 @@ struct BentoWorkspaceView: View {
                     ForEach(WorkspaceDisplayMode.allCases) { mode in
                         let isSelected = currentDisplayMode == mode
                         Button {
-                            withAnimation(.snappy(duration: 0.18)) {
+                            withAnimation(ZeroInMotion.easeInCubic) {
                                 setCurrentDisplayMode(mode)
                             }
                         } label: {
@@ -673,7 +681,13 @@ struct BentoWorkspaceView: View {
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(isSelected ? themeManager.accentForeground(for: colorScheme) : .secondary)
                                 .frame(width: 26, height: 24)
-                                .background(Capsule().fill(isSelected ? themeManager.accentFill(for: colorScheme) : Color.clear))
+                                .background {
+                                    if isSelected {
+                                        Capsule()
+                                            .fill(themeManager.accentFill(for: colorScheme))
+                                            .matchedGeometryEffect(id: "activeDisplayMode", in: modeBarNamespace)
+                                    }
+                                }
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
@@ -917,9 +931,11 @@ struct BentoWorkspaceView: View {
                         LazyVStack(spacing: 16) {
                             ForEach(Array(items.enumerated()).filter { $0.offset % columnCount == colIndex }, id: \.element.id) { _, item in
                                 gridTileView(for: item)
+                                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
                             }
                         }
                         .frame(maxWidth: .infinity)
+                        .animation(ZeroInMotion.panelEaseInCubic, value: items.map(\.id))
                     }
                 }
                 .padding(.horizontal, 20)
@@ -1727,7 +1743,7 @@ private struct ProjectBentoTile: View {
         .shadow(color: .black.opacity(isHovered ? 0.14 : 0.05), radius: isHovered ? 12 : 4, y: isHovered ? 4 : 3)
         .scaleEffect(isHovered ? 1.015 : 1.0)
         .onHover { hovering in
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+            withAnimation(ZeroInMotion.fastEaseInCubic) {
                 isHovered = hovering
             }
         }
@@ -1845,7 +1861,7 @@ private struct BentoTaskChip: View {
                 )
         )
         .scaleEffect(isHovered && !isSelected ? 1.01 : 1.0)
-        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isHovered)
+        .animation(ZeroInMotion.fastEaseInCubic, value: isHovered)
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .onTapGesture(perform: onSelect)
         .onHover { hovering in

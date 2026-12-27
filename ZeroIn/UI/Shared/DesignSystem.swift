@@ -49,6 +49,13 @@ enum ZeroInUI {
     }
 }
 
+enum ZeroInMotion {
+    /// Cubic ease-in (100% ease-in, 0% ease-out): cubic-bezier(1.0, 0.0, 1.0, 1.0)
+    static let easeInCubic = Animation.timingCurve(1.0, 0.0, 1.0, 1.0, duration: 0.20)
+    static let fastEaseInCubic = Animation.timingCurve(1.0, 0.0, 1.0, 1.0, duration: 0.14)
+    static let panelEaseInCubic = Animation.timingCurve(1.0, 0.0, 1.0, 1.0, duration: 0.22)
+}
+
 struct TactileInteractiveModifier: ViewModifier {
     var hoverScale: CGFloat = 1.015
     @State private var isHovered = false
@@ -56,7 +63,7 @@ struct TactileInteractiveModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scaleEffect(isHovered ? hoverScale : 1.0)
-            .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isHovered)
+            .animation(ZeroInMotion.fastEaseInCubic, value: isHovered)
             .onHover { hovering in
                 isHovered = hovering
             }
@@ -71,8 +78,8 @@ struct TactileButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? pressScale : (isHovered ? hoverScale : 1.0))
-            .animation(.spring(response: 0.24, dampingFraction: 0.68), value: configuration.isPressed)
-            .animation(.spring(response: 0.26, dampingFraction: 0.72), value: isHovered)
+            .animation(ZeroInMotion.fastEaseInCubic, value: configuration.isPressed)
+            .animation(ZeroInMotion.fastEaseInCubic, value: isHovered)
             .onHover { hovering in
                 isHovered = hovering
             }

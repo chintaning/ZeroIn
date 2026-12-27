@@ -111,6 +111,7 @@ struct CalendarTimelineView: View {
     @State private var resizingSessionID: UUID?
     @State private var resizingEndMinute: Int?
     @State private var autoPlanFeedback: String?
+    @Namespace private var calendarModeNamespace
     private enum SidebarTaskScope: String, CaseIterable, Identifiable {
         case all = "All"
         case today = "Today"
@@ -358,7 +359,7 @@ struct CalendarTimelineView: View {
                     let selectedFG = themeManager.accentForeground(for: colorScheme)
 
                     Button {
-                        withAnimation(.snappy(duration: 0.18)) {
+                        withAnimation(ZeroInMotion.easeInCubic) {
                             mode = item
                         }
                     } label: {
@@ -367,7 +368,13 @@ struct CalendarTimelineView: View {
                             .foregroundStyle(isSelected ? selectedFG : .secondary)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .background(Capsule().fill(isSelected ? pillFill : Color.clear))
+                            .background {
+                                if isSelected {
+                                    Capsule()
+                                        .fill(pillFill)
+                                        .matchedGeometryEffect(id: "activeCalendarMode", in: calendarModeNamespace)
+                                }
+                            }
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)

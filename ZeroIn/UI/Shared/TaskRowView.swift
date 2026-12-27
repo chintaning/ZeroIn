@@ -134,7 +134,7 @@ struct TaskRowView: View {
         .animation(.snappy(duration: 0.18), value: task.isCompleted)
         .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous))
         .onHover { hovering in
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+            withAnimation(ZeroInMotion.fastEaseInCubic) {
                 isHovered = hovering
             }
         }
