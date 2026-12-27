@@ -270,8 +270,7 @@ struct HistoryView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            .liquidGlassCapsule()
 
             Button {
                 isShowingWeeklyShipped = true
@@ -285,8 +284,7 @@ struct HistoryView: View {
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 6.5)
-                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .liquidGlassCapsule()
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -363,8 +361,7 @@ struct HistoryView: View {
             }
         }
         .padding(3)
-        .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .liquidGlassCapsule()
     }
 
     private var filterHeader: some View {
@@ -650,14 +647,7 @@ struct HistoryView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .fill(ZeroInUI.bentoSurface(for: colorScheme))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-        )
+        .liquidGlassCard(cornerRadius: ZeroInUI.heroCornerRadius)
     }
 
     private func statCard(title: String, value: String, subtitle: String, icon: String, tint: Color) -> some View {
@@ -677,14 +667,7 @@ struct HistoryView: View {
         .padding(14)
         .frame(width: 195, alignment: .leading)
         .frame(maxHeight: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .fill(ZeroInUI.bentoSurface(for: colorScheme))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-        )
+        .liquidGlassCard(cornerRadius: ZeroInUI.heroCornerRadius)
     }
 
     @ViewBuilder
@@ -717,14 +700,7 @@ struct HistoryView: View {
                                     sessionRow(session)
                                         .padding(.horizontal, 14)
                                         .padding(.vertical, 10)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                                                .fill(ZeroInUI.cardSurface(for: colorScheme))
-                                        )
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                                                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                                        )
+                                        .liquidGlassCard(cornerRadius: ZeroInUI.cardCornerRadius)
                                 }
                             }
                         }

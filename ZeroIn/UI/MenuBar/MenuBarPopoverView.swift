@@ -407,8 +407,7 @@ struct MenuBarPopoverView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .liquidGlassCard(cornerRadius: 12)
     }
 
     private func activeFocusHeroCard(for activeTask: TaskItem) -> some View {
@@ -1082,13 +1081,6 @@ private struct MenuBarBentoTile: View {
             }
         }
         .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.28) : Color.white.opacity(0.32))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-        )
+        .liquidGlassCard(cornerRadius: 12, interactive: true)
     }
 }

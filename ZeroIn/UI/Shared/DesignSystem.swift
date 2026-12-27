@@ -1,40 +1,52 @@
 import SwiftUI
 
 enum ZeroInUI {
-    static let cardCornerRadius: CGFloat = 14
-    static let heroCornerRadius: CGFloat = 18
-    static let columnCornerRadius: CGFloat = 16
+    static let cardCornerRadius: CGFloat = 16
+    static let heroCornerRadius: CGFloat = 20
+    static let columnCornerRadius: CGFloat = 18
 
     static var hairlineBorder: Color {
-        Color.primary.opacity(0.10)
+        Color.white.opacity(0.18)
+    }
+
+    static func specularRim(for colorScheme: ColorScheme) -> LinearGradient {
+        LinearGradient(
+            colors: [
+                Color.white.opacity(colorScheme == .dark ? 0.34 : 0.72),
+                Color.white.opacity(colorScheme == .dark ? 0.08 : 0.22),
+                Color.white.opacity(colorScheme == .dark ? 0.16 : 0.42)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
     }
 
     static func canvasBackground(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: "#08080A") : Color(hex: "#F6F6F8")
+        colorScheme == .dark ? Color.black.opacity(0.28) : Color.white.opacity(0.32)
     }
 
     static func cardSurface(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: "#16161A") : Color.white
+        colorScheme == .dark ? Color.white.opacity(0.08) : Color.white.opacity(0.55)
     }
 
     static func columnSurface(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: "#101013").opacity(0.85) : Color.white.opacity(0.85)
+        colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.45)
     }
 
     static func sidebarSurface(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: "#111114").opacity(0.88) : Color.white.opacity(0.88)
+        colorScheme == .dark ? Color.white.opacity(0.07) : Color.white.opacity(0.50)
     }
 
     static func bentoSurface(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color(hex: "#111114").opacity(0.86) : Color.white.opacity(0.90)
+        colorScheme == .dark ? Color.white.opacity(0.07) : Color.white.opacity(0.52)
     }
 
     static var subtleSurface: Color {
-        Color(nsColor: .controlBackgroundColor)
+        Color.primary.opacity(0.06)
     }
 
     static var elevatedCardBackground: Color {
-        Color(nsColor: .windowBackgroundColor)
+        Color.clear
     }
 
     static func columnAccent(for status: TaskStatus) -> Color {
@@ -49,6 +61,58 @@ enum ZeroInUI {
     }
 }
 
+struct VisualEffectBackdrop: NSViewRepresentable {
+    var material: NSVisualEffectView.Material = .underWindowBackground
+    var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
+    var state: NSVisualEffectView.State = .active
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = state
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        nsView.material = material
+        nsView.blendingMode = blendingMode
+        nsView.state = state
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func liquidGlass<S: InsettableShape>(in shape: S, interactive: Bool = false, tint: Color? = nil) -> some View {
+        if #available(macOS 26.0, *) {
+            let base = Glass.regular
+            let tinted = tint.map { base.tint($0) } ?? base
+            let finalGlass = interactive ? tinted.interactive() : tinted
+            self.glassEffect(finalGlass, in: shape)
+        } else {
+            self
+                .background(shape.fill(.ultraThinMaterial))
+                .overlay(shape.strokeBorder(Color.white.opacity(0.20), lineWidth: 1))
+        }
+    }
+
+    func liquidGlassCard(
+        cornerRadius: CGFloat = ZeroInUI.cardCornerRadius,
+        interactive: Bool = false,
+        tint: Color? = nil
+    ) -> some View {
+        liquidGlass(in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous), interactive: interactive, tint: tint)
+    }
+
+    func liquidGlassCapsule(interactive: Bool = true, tint: Color? = nil) -> some View {
+        liquidGlass(in: Capsule(), interactive: interactive, tint: tint)
+    }
+
+    func liquidGlassCircle(interactive: Bool = true, tint: Color? = nil) -> some View {
+        liquidGlass(in: Circle(), interactive: interactive, tint: tint)
+    }
+}
+
 struct AmbientBoardBackground: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -57,15 +121,20 @@ struct AmbientBoardBackground: View {
 
     var body: some View {
         ZStack {
+            VisualEffectBackdrop(material: .underWindowBackground, blendingMode: .behindWindow)
+
             ZeroInUI.canvasBackground(for: colorScheme)
 
-            if let grainImage = GrainTexture.sharedTile {
-                Image(nsImage: grainImage)
-                    .resizable(resizingMode: .tile)
-                    .opacity(colorScheme == .dark ? 0.035 : 0.025)
-                    .blendMode(.overlay)
-                    .allowsHitTesting(false)
-            }
+            RadialGradient(
+                colors: [
+                    Color.white.opacity(colorScheme == .dark ? 0.08 : 0.35),
+                    Color.clear
+                ],
+                center: .topLeading,
+                startRadius: 20,
+                endRadius: gradientEndRadius
+            )
+            .allowsHitTesting(false)
         }
         .ignoresSafeArea()
     }

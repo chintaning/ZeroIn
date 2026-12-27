@@ -115,15 +115,7 @@ struct KanbanBoardView: View {
                     .multilineTextAlignment(.center)
             }
             .frame(width: 112, height: 118)
-            .background(
-                RoundedRectangle(cornerRadius: ZeroInUI.columnCornerRadius, style: .continuous)
-                    .fill(ZeroInUI.bentoSurface(for: colorScheme).opacity(0.55))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: ZeroInUI.columnCornerRadius, style: .continuous)
-                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
-                    .foregroundStyle(ZeroInUI.hairlineBorder)
-            )
+            .liquidGlassCard(cornerRadius: ZeroInUI.columnCornerRadius, interactive: true)
             .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.columnCornerRadius, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -240,19 +232,15 @@ private struct KanbanColumnView: View {
             .frame(maxHeight: .infinity)
         }
         .padding(11)
-        .background(
-            RoundedRectangle(cornerRadius: ZeroInUI.columnCornerRadius, style: .continuous)
-                .fill(ZeroInUI.columnSurface(for: colorScheme))
-                .overlay(
-                    RoundedRectangle(cornerRadius: ZeroInUI.columnCornerRadius, style: .continuous)
-                        .fill(isDropTargeted ? columnAccent.opacity(0.08) : Color.clear)
-                )
+        .liquidGlassCard(
+            cornerRadius: ZeroInUI.columnCornerRadius,
+            tint: isDropTargeted ? columnAccent.opacity(0.16) : nil
         )
         .overlay(
             RoundedRectangle(cornerRadius: ZeroInUI.columnCornerRadius, style: .continuous)
                 .strokeBorder(
-                    isDropTargeted ? columnAccent.opacity(0.65) : ZeroInUI.hairlineBorder,
-                    lineWidth: isDropTargeted ? 1.5 : 1
+                    isDropTargeted ? columnAccent.opacity(0.65) : Color.clear,
+                    lineWidth: isDropTargeted ? 1.5 : 0
                 )
         )
         .dropDestination(for: String.self) { items, _ in
@@ -710,22 +698,18 @@ private struct KanbanCardView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                .fill(ZeroInUI.cardSurface(for: colorScheme))
-                .overlay(
-                    RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                        .fill(isRunning ? Color.primary.opacity(0.08) : Color.clear)
-                )
+        .liquidGlassCard(
+            cornerRadius: ZeroInUI.cardCornerRadius,
+            interactive: true,
+            tint: isRunning ? Color.primary.opacity(0.12) : nil
         )
-        .clipShape(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
                 .strokeBorder(
                     isSelected
                         ? Color.primary.opacity(0.85)
-                        : (isRunning ? Color.primary.opacity(0.45) : (isHovered ? Color.primary.opacity(0.22) : ZeroInUI.hairlineBorder)),
-                    lineWidth: isSelected ? 1.5 : 1
+                        : (isRunning ? Color.primary.opacity(0.45) : Color.clear),
+                    lineWidth: isSelected ? 1.5 : (isRunning ? 1 : 0)
                 )
         )
         .scaleEffect(isHovered && !isSelected ? 1.008 : 1.0)

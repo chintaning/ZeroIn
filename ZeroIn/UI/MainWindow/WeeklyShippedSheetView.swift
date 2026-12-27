@@ -201,7 +201,7 @@ struct WeeklyShippedSheetView: View {
         }
         .padding(18)
         .frame(width: 500, height: 560)
-        .background(ZeroInUI.canvasBackground(for: colorScheme))
+        .background(VisualEffectBackdrop(material: .popover, blendingMode: .behindWindow))
     }
 
     private var shippedCard: some View {
@@ -248,8 +248,7 @@ struct WeeklyShippedSheetView: View {
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .liquidGlassCard(cornerRadius: 12)
             }
 
             if !summary.projectBreakdown.isEmpty {
@@ -317,8 +316,7 @@ struct WeeklyShippedSheetView: View {
         }
         .padding(18)
         .frame(width: 460)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(ZeroInUI.bentoSurface(for: colorScheme)))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .liquidGlassCard(cornerRadius: 16)
     }
 
     private func exportPNG() {

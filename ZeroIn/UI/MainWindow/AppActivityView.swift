@@ -141,8 +141,7 @@ struct AppActivityView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            .liquidGlassCapsule()
 
             Spacer()
 
@@ -165,8 +164,7 @@ struct AppActivityView: View {
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 6)
-                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                .liquidGlassCapsule()
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -237,8 +235,7 @@ struct AppActivityView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous).fill(ZeroInUI.bentoSurface(for: colorScheme)))
-        .overlay(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .liquidGlassCard(cornerRadius: ZeroInUI.heroCornerRadius)
     }
 
     private var statusButtonLabel: String {
@@ -312,16 +309,14 @@ struct AppActivityView: View {
                         }
                         .padding(.horizontal, 11)
                         .padding(.vertical, 9)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .liquidGlassCard(cornerRadius: 10)
                     }
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 12)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(ZeroInUI.bentoSurface(for: colorScheme)))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .liquidGlassCard(cornerRadius: 14)
     }
 
     private var timelinePanel: some View {
@@ -423,16 +418,14 @@ struct AppActivityView: View {
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ZeroInUI.cardSurface(for: colorScheme)))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+                        .liquidGlassCard(cornerRadius: 10)
                     }
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 12)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(ZeroInUI.bentoSurface(for: colorScheme)))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .liquidGlassCard(cornerRadius: 14)
     }
 
     private var emptyState: some View {

@@ -151,14 +151,7 @@ struct QuickAddSpotlightView: View {
             }
         }
         .frame(width: 560)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(ZeroInUI.canvasBackground(for: colorScheme).opacity(0.98))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
-        )
+        .liquidGlassCard(cornerRadius: 18)
         .shadow(color: .black.opacity(0.45), radius: 28, y: 12)
         .padding(.horizontal, 44)
         .padding(.top, 24)

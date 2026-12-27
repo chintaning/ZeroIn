@@ -221,13 +221,14 @@ struct FocusQueueView: View {
             }
         }
         .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .fill(isRunning ? Color.primary.opacity(0.08) : ZeroInUI.bentoSurface(for: colorScheme))
+        .liquidGlassCard(
+            cornerRadius: ZeroInUI.heroCornerRadius,
+            interactive: true,
+            tint: isRunning ? Color.primary.opacity(0.12) : nil
         )
         .overlay(
             RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .strokeBorder(isSelected ? Color.primary.opacity(0.75) : (isRunning ? Color.primary.opacity(0.45) : ZeroInUI.hairlineBorder), lineWidth: isSelected ? 1.5 : 1)
+                .strokeBorder(isSelected ? Color.primary.opacity(0.75) : (isRunning ? Color.primary.opacity(0.45) : Color.clear), lineWidth: isSelected ? 1.5 : (isRunning ? 1 : 0))
         )
         .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous))
         .onTapGesture {
@@ -335,13 +336,14 @@ struct FocusQueueView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(isSelected ? Color.primary.opacity(0.065) : ZeroInUI.bentoSurface(for: colorScheme))
+        .liquidGlassCard(
+            cornerRadius: 11,
+            interactive: true,
+            tint: isSelected ? Color.primary.opacity(0.10) : nil
         )
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(isSelected ? Color.primary.opacity(0.65) : (isHovered ? Color.primary.opacity(0.20) : ZeroInUI.hairlineBorder), lineWidth: 1)
+                .strokeBorder(isSelected ? Color.primary.opacity(0.65) : Color.clear, lineWidth: isSelected ? 1 : 0)
         )
         .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .onHover { hovering in

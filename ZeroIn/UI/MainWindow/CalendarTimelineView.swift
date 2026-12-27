@@ -294,10 +294,7 @@ struct CalendarTimelineView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
-
-            Text(periodTitle)
+            .liquidGlassCapsule()
                 .font(.system(.headline, design: .rounded).weight(.bold))
                 .tracking(-0.2)
 
@@ -338,8 +335,7 @@ struct CalendarTimelineView: View {
                 }
             }
             .padding(3)
-            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            .liquidGlassCapsule()
         }
     }
 
@@ -625,13 +621,14 @@ struct CalendarTimelineView: View {
                                 }
                                 .padding(10)
                                 .frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(isToday ? Color.primary.opacity(0.05) : ZeroInUI.bentoSurface(for: colorScheme))
+                                .liquidGlassCard(
+                                    cornerRadius: 12,
+                                    interactive: true,
+                                    tint: isToday ? themeManager.accentColor.opacity(0.14) : nil
                                 )
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .strokeBorder(isToday ? themeManager.accentColor.opacity(0.75) : ZeroInUI.hairlineBorder, lineWidth: isToday ? 1.5 : 1)
+                                        .strokeBorder(isToday ? themeManager.accentColor.opacity(0.75) : Color.clear, lineWidth: isToday ? 1.5 : 0)
                                 )
                                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             }
@@ -1057,14 +1054,7 @@ struct CalendarTimelineView: View {
             }
         }
         .frame(width: 236)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(ZeroInUI.bentoSurface(for: colorScheme))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-        )
+        .liquidGlassCard(cornerRadius: 14)
     }
 
     private func weekDayHeaderCell(day: Date, now: Date) -> some View {

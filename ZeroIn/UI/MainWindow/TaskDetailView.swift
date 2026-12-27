@@ -36,47 +36,19 @@ struct TaskDetailView: View {
 
                 metadataSection
                     .padding(14)
-                    .background(
-                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                            .fill(ZeroInUI.bentoSurface(for: colorScheme))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                    )
+                    .liquidGlassCard(cornerRadius: ZeroInUI.cardCornerRadius)
 
                 notesSection
                     .padding(14)
-                    .background(
-                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                            .fill(ZeroInUI.bentoSurface(for: colorScheme))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                    )
+                    .liquidGlassCard(cornerRadius: ZeroInUI.cardCornerRadius)
 
                 subtasksSection
                     .padding(14)
-                    .background(
-                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                            .fill(ZeroInUI.bentoSurface(for: colorScheme))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                    )
+                    .liquidGlassCard(cornerRadius: ZeroInUI.cardCornerRadius)
 
                 sessionsSection
                     .padding(14)
-                    .background(
-                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                            .fill(ZeroInUI.bentoSurface(for: colorScheme))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                    )
+                    .liquidGlassCard(cornerRadius: ZeroInUI.cardCornerRadius)
 
                 HStack(spacing: 10) {
                     Button {
@@ -89,14 +61,7 @@ struct TaskDetailView: View {
                             .foregroundStyle(.primary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 9)
-                            .background(
-                                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                                    .fill(ZeroInUI.bentoSurface(for: colorScheme))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
-                                    .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                            )
+                            .liquidGlassCard(cornerRadius: ZeroInUI.cardCornerRadius, interactive: true)
                             .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)

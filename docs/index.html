@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
+  <title>ZeroIn — Minimal Focus &amp; Task Timer for macOS</title>
+  <meta name="description" content="A minimal macOS task and focus timer that lives in your menu bar—with Bento project tiles, live timeline tracking, and 30-day auto-archive.">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08080f;
+      --surface: rgba(255, 255, 255, 0.035);
+      --surface-elevated: rgba(255, 255, 255, 0.055);
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text: #f5f5fa;
+      --text-muted: #a6a6bc;
+      --text-subtle: #787890;
+      --accent: #4e2bcd;
+      --accent-bright: #9b82f7;
+      --accent-glow: rgba(78, 43, 205, 0.34);
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      accent-color: var(--accent-bright);
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(900px 520px at 50% -8%, var(--accent-glow), transparent 65%),
+        radial-gradient(600px 420px at 85% 22%, rgba(155, 130, 247, 0.12), transparent 60%);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent-bright);
+      outline-offset: 3px;
+    }
+
+    .container {
+      width: min(1060px, calc(100% - 40px));
+      margin-inline: auto;
+    }
+
+    /* Header */
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px 0;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--accent-bright);
+      background: rgba(155, 130, 247, 0.14);
+      border: 1px solid rgba(155, 130, 247, 0.3);
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-link {
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      padding: 7px 12px;
+      border-radius: var(--radius-pill);
+      transition: color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+      background: var(--surface-elevated);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 0.9rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #623fe3 0%, var(--accent) 100%);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.18);
+      box-shadow: 0 8px 28px rgba(78, 43, 205, 0.42);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(180deg, #6f4df0 0%, #5834db 100%);
+      box-shadow: 0 10px 32px rgba(78, 43, 205, 0.55);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-elevated);
+      border-color: var(--border-strong);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .btn:hover {
+        transform: translateY(-1px);
+      }
+      .fade-up {
+        animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .delay-1 { animation-delay: 0.06s; }
+      .delay-2 { animation-delay: 0.12s; }
+      .delay-3 { animation-delay: 0.18s; }
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Hero */
+    .hero {
+      text-align: center;
+      padding: 46px 0 36px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px 13px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 22px;
+    }
+
+    .eyebrow-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-bright);
+    }
+
+    .hero h1 {
+      margin: 0 auto 16px;
+      max-width: 680px;
+      font-size: clamp(2.4rem, 5.2vw, 3.85rem);
+      font-weight: 750;
+      letter-spacing: -0.035em;
+      line-height: 1.06;
+    }
+
+    .hero h1 span {
+      background: linear-gradient(135deg, #ffffff 30%, var(--accent-bright) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero p {
+      margin: 0 auto 28px;
+      max-width: 520px;
+      font-size: 1.06rem;
+      color: var(--text-muted);
+      font-weight: 420;
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .hero-meta {
+      font-size: 0.78rem;
+      color: var(--text-subtle);
+    }
+
+    /* Interactive App Preview */
+    .preview-shell {
+      margin: 42px auto 0;
+      background: rgba(14, 14, 24, 0.85);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow:
+        0 30px 90px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+      text-align: left;
+    }
+
+    .preview-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .traffic-lights {
+      display: inline-flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .traffic-lights span {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .tl-red { background: #ff5f57; }
+    .tl-yellow { background: #febc2e; }
+    .tl-green { background: #28c840; }
+
+    .preview-tabs {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .preview-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 13px;
+      border-radius: var(--radius-pill);
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .preview-tab[aria-selected="true"] {
+      background: #ffffff;
+      color: #0b0b12;
+    }
+
+    .menubar-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border-radius: var(--radius-pill);
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-variant-numeric: tabular-nums;
+      transition: opacity 0.2s ease;
+    }
+
+    .menubar-pill.paused {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-muted);
+      border-color: var(--border);
+    }
+
+    .preview-body {
+      padding: 20px;
+      min-height: 290px;
+      background:
+        radial-gradient(500px 260px at 20% 0%, rgba(78, 43, 205, 0.16), transparent 70%);
+    }
+
+    .preview-panel[hidden] {
+      display: none;
+    }
+
+    .bento-preview-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr 1.1fr;
+      gap: 14px;
+    }
+
+    .tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .tile-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-size: 0.86rem;
+      font-weight: 650;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+    }
+
+    .big-stat {
+      font-size: 1.95rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      margin: 6px 0 12px;
+    }
+
+    .big-stat small {
+      font-size: 0.95rem;
+      color: var(--text-subtle);
+      font-weight: 500;
+    }
+
+    .segments {
+      display: grid;
+      grid-template-columns: repeat(14, 1fr);
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+
+    .seg {
+      height: 16px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .seg.on {
+      background: var(--accent-bright);
+    }
+
+    .task-mini {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      margin-bottom: 8px;
+      font-size: 0.82rem;
+    }
+
+    .task-mini:last-child {
+      margin-bottom: 0;
+    }
+
+    .task-mini.running {
+      border-color: rgba(155, 130, 247, 0.55);
+      background: rgba(78, 43, 205, 0.16);
+    }
+
+    .play-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.68rem;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease;
+    }
+
+    .play-btn.active {
+      background: var(--accent-bright);
+      color: #0b0b12;
+    }
+
+    /* Timeline preview */
+    .timeline-preview {
+      display: grid;
+      grid-template-columns: 60px 1fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .timeline-hours {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--text-subtle);
+      font-family: var(--font-mono);
+      padding: 6px 0;
+    }
+
+    .timeline-track {
+      position: relative;
+      height: 230px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0,
+          transparent 45px,
+          rgba(255, 255, 255, 0.05) 45px,
+          rgba(255, 255, 255, 0.05) 46px
+        );
+      padding: 14px;
+    }
+
+    .session-block {
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .session-block.purple {
+      background: rgba(78, 43, 205, 0.28);
+      border: 1px solid rgba(155, 130, 247, 0.45);
+      height: 62px;
+    }
+
+    .session-block.emerald {
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(16, 185, 129, 0.42);
+      height: 48px;
+      margin-left: 18px;
+    }
+
+    .session-block.live {
+      background: rgba(155, 130, 247, 0.24);
+      border: 1px solid var(--accent-bright);
+      height: 54px;
+    }
+
+    /* Feature Bento Grid */
+    .features {
+      padding: 56px 0 36px;
+    }
+
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .feature-card:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-elevated);
+    }
+
+    .feature-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(78, 43, 205, 0.25);
+      border: 1px solid rgba(155, 130, 247, 0.35);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+      color: var(--accent-bright);
+    }
+
+    .feature-card h2 {
+      margin: 0 0 6px;
+      font-size: 1.06rem;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+    }
+
+    .feature-card p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    /* Footer */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 0 42px;
+      margin-top: 24px;
+      border-top: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--text-subtle);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 18px;
+    }
+
+    .footer-links a:hover {
+      color: var(--text);
+    }
+
+    @media (max-width: 820px) {
+      .bento-preview-grid {
+        grid-template-columns: 1fr;
+      }
+      .bento-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="container nav">
+    <a href="#" class="brand">
+      <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect width="64" height="64" rx="16" fill="#F3E5A8"/>
+        <path d="M0 24C14 19 30 22 64 25V64H0V24Z" fill="#9B82F7"/>
+        <path d="M0 44C18 39 40 33 64 36V64H0V44Z" fill="#0B0B10"/>
+        <path d="M18 47L25 53L39 39" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>ZeroIn</span>
+      <span class="brand-badge">v1.0.2</span>
+    </a>
+
+    <nav class="nav-links" aria-label="Primary">
+      <a class="nav-link" href="#features">Features</a>
+      <a class="nav-link" href="https://github.com/chintaning/ZeroIn" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-primary" href="https://github.com/chintaning/ZeroIn/releases/download/v1.0.2/ZeroIn-1.0.2.zip">Download</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="eyebrow fade-up">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        <span>macOS 14+ · Native SwiftUI · Menu Bar + Workspace</span>
+      </div>
+
+      <h1 class="fade-up delay-1">
+        Zero in on <span>what matters.</span>
+      </h1>
+
+      <p class="fade-up delay-2">
+        A minimal macOS task and focus timer that lives in your menu bar—with Bento project tiles, live timeline tracking, and zero clutter.
+      </p>
+
+      <div class="hero-actions fade-up delay-3">
+        <a class="btn btn-primary" href="https://github.com/chintaning/ZeroIn/releases/download/v1.0.2/ZeroIn-1.0.2.zip">
+          Download for macOS
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/chintaning/ZeroIn/releases" target="_blank" rel="noopener">
+          Release Notes
+        </a>
+      </div>
+      <div class="hero-meta fade-up delay-3">
+        Universal Binary · Local SwiftData Storage · Built-in Auto-Updates
+      </div>
+
+      <div class="preview-shell fade-up delay-3" aria-label="Interactive ZeroIn app preview">
+        <div class="preview-topbar">
+          <div class="traffic-lights" aria-hidden="true">
+            <span class="tl-red"></span>
+            <span class="tl-yellow"></span>
+            <span class="tl-green"></span>
+          </div>
+
+          <div class="preview-tabs" role="tablist" aria-label="Preview views">
+            <button class="preview-tab" role="tab" aria-selected="true" data-tab="bento">Projects</button>
+            <button class="preview-tab" role="tab" aria-selected="false" data-tab="calendar">Calendar</button>
+          </div>
+
+          <div class="menubar-pill" id="live-pill" aria-live="polite">
+            <span id="pill-icon">▶</span>
+            <span id="pill-text">Ship v1.0.2 · 14:22</span>
+          </div>
+        </div>
+
+        <div class="preview-body">
+          <div class="preview-panel" id="panel-bento">
+            <div class="bento-preview-grid">
+              <div class="tile">
+                <div class="tile-header">
+                  <span>★ Today's Progress</span>
+                  <span style="color: var(--text-subtle); font-size: 0.76rem;">1h 12m</span>
+                </div>
+                <div class="big-stat">04 <small>/ 06</small></div>
+                <div class="segments" aria-hidden="true">
+                  <span class="seg on"></span><span class="seg on"></span><span class="seg on"></span>
+                  <span class="seg on"></span><span class="seg on"></span><span class="seg on"></span>
+                  <span class="seg on"></span><span class="seg on"></span><span class="seg on"></span>
+                  <span class="seg"></span><span class="seg"></span><span class="seg"></span>
+                  <span class="seg"></span><span class="seg"></span>
+                </div>
+                <div style="font-size: 0.76rem; color: var(--text-muted);">67% complete · Click play on a task →</div>
+              </div>
+
+              <div class="tile">
+                <div class="tile-header">
+                  <span><span class="dot" style="background: var(--accent-bright);"></span>ZeroIn</span>
+                  <span style="color: var(--text-subtle); font-size: 0.76rem;">42m</span>
+                </div>
+                <div class="task-mini running" data-task="Ship v1.0.2" data-seconds="862">
+                  <span>Ship v1.0.2</span>
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="task-time" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-bright);">14:22</span>
+                    <button class="play-btn active" type="button" aria-label="Pause Ship v1.0.2">❚❚</button>
+                  </div>
+                </div>
+                <div class="task-mini" data-task="Calendar timeline polish" data-seconds="1680">
+                  <span>Calendar timeline polish</span>
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="task-time" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">28:00</span>
+                    <button class="play-btn" type="button" aria-label="Play Calendar timeline polish">▶</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tile">
+                <div class="tile-header">
+                  <span><span class="dot" style="background: var(--emerald);"></span>Design</span>
+                  <span style="color: var(--text-subtle); font-size: 0.76rem;">30m</span>
+                </div>
+                <div class="task-mini" data-task="Menu bar icon refresh" data-seconds="1800">
+                  <span>Menu bar icon refresh</span>
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="task-time" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">30:00</span>
+                    <button class="play-btn" type="button" aria-label="Play Menu bar icon refresh">▶</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="preview-panel" id="panel-calendar" hidden>
+            <div class="timeline-preview">
+              <div class="timeline-hours">
+                <span>9 AM</span>
+                <span>11 AM</span>
+                <span>1 PM</span>
+                <span>3 PM</span>
+              </div>
+              <div class="timeline-track">
+                <div class="session-block purple">
+                  <span>Ship v1.0.2</span>
+                  <span style="font-family: var(--font-mono); font-size: 0.75rem;">42m</span>
+                </div>
+                <div class="session-block emerald">
+                  <span>Menu bar icon refresh</span>
+                  <span style="font-family: var(--font-mono); font-size: 0.75rem;">30m</span>
+                </div>
+                <div class="session-block live">
+                  <span>● Live session</span>
+                  <span style="font-family: var(--font-mono); font-size: 0.75rem;" id="timeline-live-time">14:22</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="features" id="features">
+      <div class="bento-grid">
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10h8"/></svg>
+          </div>
+          <h2>Menu Bar Live Activity Pill</h2>
+          <p>See your active task and elapsed time in a project-colored menu bar pill, with quick Play/Pause and Pomodoro modes one click away.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          </div>
+          <h2>Bento Project Tiles</h2>
+          <p>Group tasks into clean project tiles with live completion percentages, Focus Today filtering, and instant keyboard-friendly controls.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          </div>
+          <h2>Live Calendar &amp; Timeline</h2>
+          <p>Switch between Day, Week, and Month views. Your timeline shows only real tracked sessions—growing live while a timer runs.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
+          </div>
+          <h2>30-Day Auto-Archive</h2>
+          <p>Tasks inactive for 30 days automatically move to History → Tasks Archive so your workspace stays focused. Restore any task in one click.</p>
+        </article>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>ZeroIn for macOS · Built with SwiftUI &amp; SwiftData</span>
+      <div class="footer-links">
+        <a href="https://github.com/chintaning/ZeroIn" target="_blank" rel="noopener">Repository</a>
+        <a href="https://github.com/chintaning/ZeroIn/releases" target="_blank" rel="noopener">Releases</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const tabs = document.querySelectorAll('.preview-tab');
+      const panels = {
+        bento: document.getElementById('panel-bento'),
+        calendar: document.getElementById('panel-calendar')
+      };
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.tab;
+          tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+          Object.entries(panels).forEach(([key, panel]) => {
+            panel.hidden = key !== target;
+          });
+        });
+      });
+
+      const pill = document.getElementById('live-pill');
+      const pillIcon = document.getElementById('pill-icon');
+      const pillText = document.getElementById('pill-text');
+      const timelineLive = document.getElementById('timeline-live-time');
+
+      let activeRow = document.querySelector('.task-mini.running');
+
+      function formatClock(totalSec) {
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+      }
+
+      function syncPill() {
+        if (!activeRow) {
+          pill.classList.add('paused');
+          pillIcon.textContent = '❚❚';
+          pillText.textContent = 'Paused';
+          return;
+        }
+        const title = activeRow.dataset.task;
+        const secs = Number(activeRow.dataset.seconds || 0);
+        const clock = formatClock(secs);
+        pill.classList.remove('paused');
+        pillIcon.textContent = '▶';
+        pillText.textContent = title + ' · ' + clock;
+        if (timelineLive) timelineLive.textContent = clock;
+      }
+
+      document.querySelectorAll('.task-mini .play-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const row = btn.closest('.task-mini');
+          const wasRunning = row === activeRow;
+
+          document.querySelectorAll('.task-mini').forEach((r) => {
+            r.classList.remove('running');
+            const b = r.querySelector('.play-btn');
+            b.classList.remove('active');
+            b.textContent = '▶';
+            b.setAttribute('aria-label', 'Play ' + r.dataset.task);
+          });
+
+          if (wasRunning) {
+            activeRow = null;
+          } else {
+            activeRow = row;
+            row.classList.add('running');
+            btn.classList.add('active');
+            btn.textContent = '❚❚';
+            btn.setAttribute('aria-label', 'Pause ' + row.dataset.task);
+          }
+          syncPill();
+        });
+      });
+
+      setInterval(() => {
+        if (!activeRow) return;
+        const next = Number(activeRow.dataset.seconds || 0) + 1;
+        activeRow.dataset.seconds = String(next);
+        const timeEl = activeRow.querySelector('.task-time');
+        if (timeEl) timeEl.textContent = formatClock(next);
+        syncPill();
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>

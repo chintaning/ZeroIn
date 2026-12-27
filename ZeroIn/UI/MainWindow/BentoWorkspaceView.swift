@@ -600,8 +600,7 @@ struct BentoWorkspaceView: View {
                 }
             }
             .padding(3)
-            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
-            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            .liquidGlassCapsule()
 
             if activeTab == .focusToday || activeTab == .allProjects {
                 HStack(spacing: 2) {
@@ -903,8 +902,7 @@ struct BentoWorkspaceView: View {
             }
         }
         .padding(18)
-        .background(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous).fill(ZeroInUI.bentoSurface(for: colorScheme)))
-        .overlay(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .liquidGlassCard(cornerRadius: ZeroInUI.heroCornerRadius)
     }
 
     private func undoToastPill(_ toast: TimerEngine.UndoToast) -> some View {
@@ -938,8 +936,7 @@ struct BentoWorkspaceView: View {
         .padding(.leading, 14)
         .padding(.trailing, 10)
         .padding(.vertical, 7)
-        .background(Capsule().fill(ZeroInUI.canvasBackground(for: colorScheme)))
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.20), lineWidth: 1))
+        .liquidGlassCapsule()
         .shadow(color: .black.opacity(0.25), radius: 12, y: 5)
     }
 
@@ -1068,14 +1065,7 @@ struct BentoWorkspaceView: View {
             .animation(.snappy(duration: 0.22), value: totalToday)
         }
         .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .fill(ZeroInUI.bentoSurface(for: colorScheme))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-        )
+        .liquidGlassCard(cornerRadius: ZeroInUI.heroCornerRadius)
     }
 
     private var newProjectBentoTile: some View {
@@ -1382,8 +1372,7 @@ struct BentoWorkspaceView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
-        .background(Capsule().fill(ZeroInUI.bentoSurface(for: colorScheme)))
-        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .liquidGlassCapsule()
         .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
     }
 
@@ -1638,13 +1627,10 @@ private struct ProjectBentoTile: View {
             Spacer(minLength: 0)
         }
         .padding(15)
-        .background(
-            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .fill(colorScheme == .dark ? Color(hex: "#161B24").opacity(0.28) : Color.white.opacity(0.32))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
-                .strokeBorder(isHovered ? accentColor.opacity(0.45) : ZeroInUI.hairlineBorder, lineWidth: 1)
+        .liquidGlassCard(
+            cornerRadius: ZeroInUI.heroCornerRadius,
+            interactive: true,
+            tint: isHovered ? accentColor.opacity(0.14) : nil
         )
         .shadow(color: .black.opacity(isHovered ? 0.12 : 0.05), radius: isHovered ? 10 : 4, y: 3)
         .onHover { hovering in

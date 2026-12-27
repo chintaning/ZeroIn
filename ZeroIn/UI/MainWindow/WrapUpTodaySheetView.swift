@@ -253,14 +253,7 @@ struct WrapUpTodaySheetView: View {
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 9)
-                        .background(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .fill(ZeroInUI.cardSurface(for: colorScheme))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
-                        )
+                        .liquidGlassCard(cornerRadius: 11)
                     }
                 }
                 .padding(2)
