@@ -1417,12 +1417,28 @@ private struct ManualTimelineLogSheet: View {
 
                     if !tasks.isEmpty && newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Divider().opacity(0.35)
-                        Picker("Task", selection: $selectedTaskID) {
-                            ForEach(tasks) { task in
-                                Text(task.title).tag(Optional(task.id))
+                        HStack {
+                            Text("Task")
+                                .font(.callout.weight(.medium))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Menu {
+                                ForEach(tasks) { task in
+                                    Button {
+                                        selectedTaskID = task.id
+                                    } label: {
+                                        Label(task.title, systemImage: selectedTaskID == task.id ? "checkmark" : "")
+                                    }
+                                }
+                            } label: {
+                                let selectedTitle = tasks.first(where: { $0.id == selectedTaskID })?.title ?? "Select task"
+                                StyledMenuPillLabel(title: selectedTitle, symbol: "checklist", symbolTint: .secondary)
                             }
+                            .menuStyle(.button)
+                            .buttonStyle(.plain)
+                            .menuIndicator(.hidden)
+                            .fixedSize()
                         }
-                        .pickerStyle(.menu)
                     }
                 }
                 .padding(12)

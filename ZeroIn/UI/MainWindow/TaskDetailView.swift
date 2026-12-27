@@ -387,13 +387,7 @@ struct TaskDetailView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 if task.dueDate != nil {
-                    DatePicker(
-                        "Due Date",
-                        selection: dueDateValueBinding,
-                        displayedComponents: [.date]
-                    )
-                    .labelsHidden()
-                    .controlSize(.small)
+                    StyledDatePickerPill(selection: dueDateValueBinding)
                 }
                 Toggle("", isOn: hasDueDateBinding)
                     .labelsHidden()

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SessionEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(TimerEngine.self) private var timerEngine
 
     enum Mode {
@@ -40,11 +41,32 @@ struct SessionEditorSheet: View {
             Text(isEditing ? "Edit Time Session" : "Add Time Session")
                 .font(.title3.weight(.semibold))
 
-            Form {
-                DatePicker("Start", selection: $startTime)
-                DatePicker("End", selection: $endTime)
+            VStack(spacing: 10) {
+                HStack {
+                    Text("Start")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    StyledDatePickerPill(selection: $startTime, includeTime: true)
+                }
+                Divider().opacity(0.35)
+                HStack {
+                    Text("End")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    StyledDatePickerPill(selection: $endTime, includeTime: true)
+                }
             }
-            .formStyle(.grouped)
+            .padding(14)
+            .background(
+                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                    .fill(ZeroInUI.cardSurface(for: colorScheme))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous)
+                    .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+            )
 
             HStack {
                 Text("Duration:")

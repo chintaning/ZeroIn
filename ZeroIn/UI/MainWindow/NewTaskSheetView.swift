@@ -233,9 +233,7 @@ struct NewTaskSheetView: View {
                         Spacer()
 
                         if hasDueDate {
-                            DatePicker("", selection: $dueDate, displayedComponents: [.date])
-                                .labelsHidden()
-                                .controlSize(.small)
+                            StyledDatePickerPill(selection: $dueDate)
                         }
 
                         Toggle("", isOn: $hasDueDate.animation(.snappy(duration: 0.18)))

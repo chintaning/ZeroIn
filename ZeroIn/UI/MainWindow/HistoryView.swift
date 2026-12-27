@@ -437,9 +437,19 @@ struct HistoryView: View {
             }
 
             if dateRange == .custom {
-                HStack(spacing: 16) {
-                    DatePicker("From", selection: $customStartDate, displayedComponents: [.date])
-                    DatePicker("To", selection: $customEndDate, displayedComponents: [.date])
+                HStack(spacing: 14) {
+                    HStack(spacing: 6) {
+                        Text("From")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        StyledDatePickerPill(selection: $customStartDate)
+                    }
+                    HStack(spacing: 6) {
+                        Text("To")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        StyledDatePickerPill(selection: $customEndDate)
+                    }
                     Spacer()
                 }
             }

@@ -215,3 +215,105 @@ struct ProjectBadge: View {
         )
     }
 }
+
+struct StyledMenuPillLabel: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let title: String
+    var symbol: String? = nil
+    var symbolTint: Color = .secondary
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(symbolTint)
+            }
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.system(size: 8.5, weight: .semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 5.5)
+        .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+        .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+        .contentShape(Capsule())
+    }
+}
+
+struct StyledDatePickerPill: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Binding var selection: Date
+    var includeTime: Bool = false
+
+    @State private var isPresented = false
+
+    private var labelText: String {
+        if includeTime {
+            return selection.formatted(date: .abbreviated, time: .shortened)
+        }
+        return selection.formatted(date: .abbreviated, time: .omitted)
+    }
+
+    var body: some View {
+        Button {
+            isPresented.toggle()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: includeTime ? "calendar.badge.clock" : "calendar")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Text(labelText)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 5.5)
+            .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+            .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(TactileButtonStyle())
+        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+            VStack(spacing: 10) {
+                if !includeTime {
+                    HStack(spacing: 6) {
+                        quickDayButton("Today", days: 0)
+                        quickDayButton("Tomorrow", days: 1)
+                        quickDayButton("+1 Week", days: 7)
+                    }
+                }
+                DatePicker(
+                    "",
+                    selection: $selection,
+                    displayedComponents: includeTime ? [.date, .hourAndMinute] : [.date]
+                )
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+            }
+            .padding(12)
+        }
+    }
+
+    private func quickDayButton(_ title: String, days: Int) -> some View {
+        Button(title) {
+            let today = Calendar.current.startOfDay(for: .now)
+            selection = Calendar.current.date(byAdding: .day, value: days, to: today) ?? today
+            isPresented = false
+        }
+        .buttonStyle(TactileButtonStyle())
+        .font(.caption2.weight(.semibold))
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4.5)
+        .background(Capsule().fill(Color.primary.opacity(0.08)))
+    }
+}
