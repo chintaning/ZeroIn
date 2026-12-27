@@ -408,4 +408,24 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertEqual(engine.pomodoroPhase, .longBreak)
         XCTAssertEqual(engine.breakRemaining, 15 * 60, accuracy: 0.1)
     }
+
+    func testUndoToastRestoresCompletedAndArchivedTasks() throws {
+        let task = try XCTUnwrap(engine.createTask(rawInput: "Undo Target", status: .inProgress))
+        engine.toggleCompletion(for: task)
+        XCTAssertTrue(task.isCompleted)
+        XCTAssertNotNil(engine.undoToast)
+
+        engine.performUndo()
+        XCTAssertFalse(task.isCompleted)
+        XCTAssertEqual(task.status, .inProgress)
+        XCTAssertNil(engine.undoToast)
+
+        engine.archiveTask(task)
+        XCTAssertTrue(task.isArchived)
+        XCTAssertNotNil(engine.undoToast)
+
+        engine.performUndo()
+        XCTAssertFalse(task.isArchived)
+        XCTAssertNil(engine.undoToast)
+    }
 }

@@ -163,6 +163,21 @@ final class TimerEngine {
     private(set) var completedSprintsInCycle: Int = 0
     private(set) var breakEndDate: Date?
 
+    struct UndoToast: Identifiable, Equatable {
+        enum Action: Equatable {
+            case completed(taskID: UUID, previousStatus: TaskStatus, previousCustomStatusID: UUID?)
+            case reopened(taskID: UUID)
+            case archived(taskID: UUID)
+        }
+
+        let id = UUID()
+        let message: String
+        let action: Action
+    }
+
+    private(set) var undoToast: UndoToast?
+    private var undoDismissTask: Task<Void, Never>?
+
     var dailyGoalMinutes: Int {
         didSet {
             userDefaults.set(dailyGoalMinutes, forKey: FocusSettingsKey.dailyGoalMinutes)
@@ -341,6 +356,10 @@ final class TimerEngine {
         task.isArchived = true
         task.archivedAt = dateProvider()
         saveContext()
+        presentUndoToast(
+            message: "Archived \"\(task.title)\"",
+            action: .archived(taskID: task.id)
+        )
     }
 
     func restoreFromArchive(_ task: TaskItem) {
@@ -519,15 +538,66 @@ final class TimerEngine {
 
     func toggleCompletion(for task: TaskItem) {
         if !task.isCompleted {
+            let prevStatus = task.status
+            let prevCustomID = task.customStatusID
             if isRunning(task) {
                 pause(task: task)
             }
             task.status = .done
             task.completedAt = dateProvider()
+            saveContext()
+            presentUndoToast(
+                message: "Completed \"\(task.title)\"",
+                action: .completed(taskID: task.id, previousStatus: prevStatus, previousCustomStatusID: prevCustomID)
+            )
         } else {
             task.status = .todo
+            saveContext()
+            presentUndoToast(
+                message: "Reopened \"\(task.title)\"",
+                action: .reopened(taskID: task.id)
+            )
         }
-        saveContext()
+    }
+
+    func dismissUndoToast() {
+        undoDismissTask?.cancel()
+        undoDismissTask = nil
+        undoToast = nil
+    }
+
+    func performUndo() {
+        guard let toast = undoToast else { return }
+        dismissUndoToast()
+
+        let descriptor = FetchDescriptor<TaskItem>()
+        let tasks = (try? modelContext.fetch(descriptor)) ?? []
+
+        switch toast.action {
+        case .completed(let taskID, let previousStatus, let previousCustomStatusID):
+            guard let task = tasks.first(where: { $0.id == taskID }) else { return }
+            task.status = previousStatus == .done ? .todo : previousStatus
+            task.customStatusID = previousCustomStatusID
+            saveContext()
+        case .reopened(let taskID):
+            guard let task = tasks.first(where: { $0.id == taskID }) else { return }
+            task.status = .done
+            task.completedAt = dateProvider()
+            saveContext()
+        case .archived(let taskID):
+            guard let task = tasks.first(where: { $0.id == taskID }) else { return }
+            restoreFromArchive(task)
+        }
+    }
+
+    private func presentUndoToast(message: String, action: UndoToast.Action) {
+        undoDismissTask?.cancel()
+        undoToast = UndoToast(message: message, action: action)
+        undoDismissTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, let self else { return }
+            self.undoToast = nil
+        }
     }
 
     func moveTask(_ task: TaskItem, to status: TaskStatus, insertAt targetIndex: Int? = nil, within columnTasks: [TaskItem] = []) {

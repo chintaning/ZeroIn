@@ -686,14 +686,18 @@ struct CalendarTimelineView: View {
         let offsetY = CGFloat(minutes / 60.0) * hourHeight
 
         return HStack(spacing: 0) {
-            Circle()
-                .fill(themeManager.accentColor)
-                .frame(width: 7, height: 7)
+            Text(now.formatted(date: .omitted, time: .shortened))
+                .font(.system(size: 9, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+                .padding(.horizontal, 5.5)
+                .padding(.vertical, 1.5)
+                .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+
             Rectangle()
                 .fill(themeManager.accentColor)
                 .frame(height: 1.5)
         }
-        .offset(x: -3.5, y: offsetY - 3.5)
+        .offset(x: -2, y: offsetY - 8)
     }
 
     private func timelineBlockCard(_ block: TimelineSessionBlock, isCompact: Bool, day: Date) -> some View {

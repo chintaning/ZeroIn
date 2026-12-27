@@ -644,6 +644,21 @@ private struct KanbanCardView: View {
                     )
                 }
 
+                if let subProgress = task.subtaskProgressLabel {
+                    HStack(spacing: 3) {
+                        Image(systemName: "checklist")
+                            .font(.system(size: 9))
+                        Text(subProgress)
+                            .font(.caption2.monospacedDigit().weight(.medium))
+                            .lineLimit(1)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2.5)
+                    .background(Capsule().fill(Color.primary.opacity(0.06)))
+                }
+
                 if task.isToday {
                     Image(systemName: "star.fill")
                         .font(.system(size: 10))

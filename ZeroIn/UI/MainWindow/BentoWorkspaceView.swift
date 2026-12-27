@@ -366,6 +366,12 @@ struct BentoWorkspaceView: View {
                 isSearchFocused = false
             }
 
+            if let toast = timerEngine.undoToast {
+                undoToastPill(toast)
+                    .padding(.bottom, (timerEngine.activeTask != nil || timerEngine.isOnBreak) ? 74 : 16)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+
             if let activeTask = timerEngine.activeTask {
                 nowFocusingDock(for: activeTask)
                     .padding(.bottom, 16)
@@ -377,6 +383,7 @@ struct BentoWorkspaceView: View {
             }
         }
         .animation(.snappy(duration: 0.22), value: timerEngine.activeTask?.id)
+        .animation(.snappy(duration: 0.2), value: timerEngine.undoToast?.id)
         .onAppear {
             DispatchQueue.main.async {
                 isSearchFocused = false
@@ -475,6 +482,14 @@ struct BentoWorkspaceView: View {
             .keyboardShortcut("f", modifiers: .command)
 
             Button("") {
+                guard !isEditingText() else { return }
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.performUndo()
+                }
+            }
+            .keyboardShortcut("z", modifiers: .command)
+
+            Button("") {
                 guard !isEditingText(), let task = selectedTask else { return }
                 withAnimation(.snappy(duration: 0.2)) {
                     timerEngine.toggle(task: task)
@@ -483,12 +498,28 @@ struct BentoWorkspaceView: View {
             .keyboardShortcut(.space, modifiers: [])
 
             Button("") {
+                guard !isEditingText() else { return }
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.performUndo()
+                }
+            }
+            .keyboardShortcut("z", modifiers: .command)
+
+            Button("") {
                 guard !isEditingText(), let task = selectedTask else { return }
                 withAnimation(.snappy(duration: 0.2)) {
                     selectedTask = timerEngine.duplicateTask(task)
                 }
             }
             .keyboardShortcut("d", modifiers: .command)
+
+            Button("") {
+                guard !isEditingText() else { return }
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.performUndo()
+                }
+            }
+            .keyboardShortcut("z", modifiers: .command)
 
             Button("") {
                 guard !isEditingText(), let task = selectedTask else { return }
@@ -799,8 +830,94 @@ struct BentoWorkspaceView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 18)
                 .padding(.bottom, timerEngine.activeTask != nil ? 90 : 24)
+
+                if activeTab == .focusToday && !hasActiveTaskFilters && items.count <= 1 {
+                    todayEmptyStateCard
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 24)
+                }
             }
         }
+    }
+
+    private var todayEmptyStateCard: some View {
+        HStack(spacing: 16) {
+            Image(systemName: "star.circle")
+                .font(.system(size: 28, weight: .light))
+                .foregroundStyle(.secondary)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Your Today list is clear")
+                    .font(.system(.headline, design: .rounded).weight(.semibold))
+                Text("Add a task for today or star existing tasks from Projects to focus on them next.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            HStack(spacing: 8) {
+                Button("Browse Projects") {
+                    selectTab(.allProjects)
+                }
+                .buttonStyle(.plain)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(ZeroInUI.cardSurface(for: colorScheme)))
+                .overlay(Capsule().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+
+                Button("New Today Task") {
+                    onNewTask(nil)
+                }
+                .buttonStyle(.plain)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+            }
+        }
+        .padding(18)
+        .background(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous).fill(ZeroInUI.bentoSurface(for: colorScheme)))
+        .overlay(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous).strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
+    }
+
+    private func undoToastPill(_ toast: TimerEngine.UndoToast) -> some View {
+        HStack(spacing: 10) {
+            Text(toast.message)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+
+            Button("Undo") {
+                withAnimation(.snappy(duration: 0.2)) {
+                    timerEngine.performUndo()
+                }
+            }
+            .buttonStyle(.plain)
+            .font(.caption.weight(.bold))
+            .foregroundStyle(themeManager.accentForeground(for: colorScheme))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(themeManager.accentFill(for: colorScheme)))
+
+            Button {
+                timerEngine.dismissUndoToast()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 10)
+        .padding(.vertical, 7)
+        .background(Capsule().fill(ZeroInUI.canvasBackground(for: colorScheme)))
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.20), lineWidth: 1))
+        .shadow(color: .black.opacity(0.25), radius: 12, y: 5)
     }
 
     @ViewBuilder
