@@ -86,8 +86,13 @@ final class NotificationService: MilestoneScheduling {
     nonisolated static let autoMatchCategoryIdentifier = "zeroin.autoMatchPrompt"
     nonisolated static let autoMatchStartActionIdentifier = "zeroin.autoMatch.startTask"
 
+    private var isRunningTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+            || NSClassFromString("XCTestCase") != nil
+    }
+
     private var isAppBundle: Bool {
-        Bundle.main.bundleURL.pathExtension == "app"
+        !isRunningTests && Bundle.main.bundleURL.pathExtension == "app"
     }
 
     init(userDefaults: UserDefaults = .standard) {
