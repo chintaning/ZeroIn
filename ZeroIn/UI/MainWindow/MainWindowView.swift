@@ -88,30 +88,39 @@ struct MainWindowView: View {
                     Color.black.opacity(colorScheme == .dark ? 0.35 : 0.12)
                         .ignoresSafeArea()
                         .onTapGesture {
-                            withAnimation(.snappy(duration: 0.2)) {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
                                 self.selectedTask = nil
                             }
                         }
                         .transition(.opacity)
 
                     TaskDetailView(task: selectedTask) {
-                        withAnimation(.snappy(duration: 0.2)) {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
                             self.selectedTask = nil
                         }
                     }
-                    .frame(width: 340)
+                    .frame(width: 348)
                     .frame(maxHeight: .infinity)
-                    .background(ZeroInUI.cardSurface(for: colorScheme))
-                    .overlay(alignment: .leading) {
-                        Rectangle()
-                            .fill(ZeroInUI.hairlineBorder)
-                            .frame(width: 1)
-                    }
-                    .shadow(color: .black.opacity(0.16), radius: 14, x: -4)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .background(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(ZeroInUI.cardSurface(for: colorScheme))
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
+                    )
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.42 : 0.18), radius: 22, x: -6, y: 8)
+                    .padding(.vertical, 12)
+                    .padding(.trailing, 12)
+                    .transition(
+                        .move(edge: .trailing)
+                        .combined(with: .scale(scale: 0.96, anchor: .trailing))
+                        .combined(with: .opacity)
+                    )
                 }
             }
-            .animation(.snappy(duration: 0.2), value: selectedTask?.id)
+            .animation(.spring(response: 0.32, dampingFraction: 0.82), value: selectedTask?.id)
         }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {

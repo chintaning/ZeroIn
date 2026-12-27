@@ -230,6 +230,7 @@ struct FocusQueueView: View {
                 .strokeBorder(isSelected ? Color.primary.opacity(0.75) : (isRunning ? Color.primary.opacity(0.45) : ZeroInUI.hairlineBorder), lineWidth: isSelected ? 1.5 : 1)
         )
         .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous))
+        .tactileInteractive(hoverScale: 1.01)
         .onTapGesture {
             selectedTask = task
         }
@@ -344,6 +345,8 @@ struct FocusQueueView: View {
                 .strokeBorder(isSelected ? Color.primary.opacity(0.65) : (isHovered ? Color.primary.opacity(0.20) : ZeroInUI.hairlineBorder), lineWidth: 1)
         )
         .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .scaleEffect(isHovered && !isSelected ? 1.01 : 1.0)
+        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isHovered)
         .onHover { hovering in
             hoveredTaskID = hovering ? task.id : (hoveredTaskID == task.id ? nil : hoveredTaskID)
         }

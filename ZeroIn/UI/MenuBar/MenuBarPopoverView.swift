@@ -1090,5 +1090,6 @@ private struct MenuBarBentoTile: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1)
         )
+        .tactileInteractive(hoverScale: 1.015)
     }
 }

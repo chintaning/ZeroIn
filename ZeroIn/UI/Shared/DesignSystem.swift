@@ -49,6 +49,42 @@ enum ZeroInUI {
     }
 }
 
+struct TactileInteractiveModifier: ViewModifier {
+    var hoverScale: CGFloat = 1.015
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isHovered ? hoverScale : 1.0)
+            .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isHovered)
+            .onHover { hovering in
+                isHovered = hovering
+            }
+    }
+}
+
+struct TactileButtonStyle: ButtonStyle {
+    var hoverScale: CGFloat = 1.02
+    var pressScale: CGFloat = 0.965
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? pressScale : (isHovered ? hoverScale : 1.0))
+            .animation(.spring(response: 0.24, dampingFraction: 0.68), value: configuration.isPressed)
+            .animation(.spring(response: 0.26, dampingFraction: 0.72), value: isHovered)
+            .onHover { hovering in
+                isHovered = hovering
+            }
+    }
+}
+
+extension View {
+    func tactileInteractive(hoverScale: CGFloat = 1.015) -> some View {
+        modifier(TactileInteractiveModifier(hoverScale: hoverScale))
+    }
+}
+
 struct AmbientBoardBackground: View {
     @Environment(\.colorScheme) private var colorScheme
 

@@ -728,17 +728,17 @@ private struct KanbanCardView: View {
                     lineWidth: isSelected ? 1.5 : 1
                 )
         )
-        .scaleEffect(isHovered && !isSelected ? 1.008 : 1.0)
+        .scaleEffect(isHovered && !isSelected ? 1.014 : 1.0)
         .shadow(
-            color: .black.opacity(isHovered || isSelected ? 0.10 : 0.04),
-            radius: isHovered || isRunning ? 6 : 2,
-            y: 2
+            color: .black.opacity(isHovered || isSelected ? 0.12 : 0.04),
+            radius: isHovered || isRunning ? 8 : 2,
+            y: 3
         )
         .animation(.snappy(duration: 0.2), value: isRunning)
         .animation(.snappy(duration: 0.18), value: task.isCompleted)
         .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous))
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.12)) {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
                 isHovered = hovering
             }
         }

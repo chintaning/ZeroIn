@@ -129,12 +129,12 @@ struct TaskRowView: View {
                     lineWidth: isSelected ? 1.75 : 1
                 )
         )
-        .scaleEffect(isHovered && !isSelected ? 1.004 : 1.0)
+        .scaleEffect(isHovered && !isSelected ? 1.012 : 1.0)
         .animation(.snappy(duration: 0.2), value: isRunning)
         .animation(.snappy(duration: 0.18), value: task.isCompleted)
         .contentShape(RoundedRectangle(cornerRadius: ZeroInUI.cardCornerRadius, style: .continuous))
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.12)) {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
                 isHovered = hovering
             }
         }

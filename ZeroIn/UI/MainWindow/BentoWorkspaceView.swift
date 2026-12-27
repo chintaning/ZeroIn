@@ -750,7 +750,7 @@ struct BentoWorkspaceView: View {
                     .overlay(Circle().strokeBorder(ZeroInUI.hairlineBorder, lineWidth: 1))
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileButtonStyle())
             .help("Theme: \(themeManager.appearanceMode.label)")
 
             // New Project
@@ -771,7 +771,7 @@ struct BentoWorkspaceView: View {
                 .contentShape(Capsule())
                 .fixedSize()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileButtonStyle())
 
             // New Task CTA
             Button {
@@ -1646,9 +1646,10 @@ private struct ProjectBentoTile: View {
             RoundedRectangle(cornerRadius: ZeroInUI.heroCornerRadius, style: .continuous)
                 .strokeBorder(isHovered ? accentColor.opacity(0.45) : ZeroInUI.hairlineBorder, lineWidth: 1)
         )
-        .shadow(color: .black.opacity(isHovered ? 0.12 : 0.05), radius: isHovered ? 10 : 4, y: 3)
+        .shadow(color: .black.opacity(isHovered ? 0.14 : 0.05), radius: isHovered ? 12 : 4, y: isHovered ? 4 : 3)
+        .scaleEffect(isHovered ? 1.015 : 1.0)
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.14)) {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
                 isHovered = hovering
             }
         }
@@ -1750,7 +1751,7 @@ private struct BentoTaskChip: View {
                             .fill((isRunning || isHovered) ? themeManager.accentFill(for: colorScheme) : Color.primary.opacity(0.07))
                     )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileButtonStyle())
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -1765,6 +1766,8 @@ private struct BentoTaskChip: View {
                     lineWidth: isSelected ? 1.5 : 1
                 )
         )
+        .scaleEffect(isHovered && !isSelected ? 1.01 : 1.0)
+        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isHovered)
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .onTapGesture(perform: onSelect)
         .onHover { hovering in
