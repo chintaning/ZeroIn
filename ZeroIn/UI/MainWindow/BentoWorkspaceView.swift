@@ -1615,7 +1615,7 @@ private struct ProjectBentoTile: View {
             HStack(spacing: 8) {
                 Image(systemName: project?.iconName ?? "tray")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(project.map { Color(hex: $0.colorHex) } ?? .secondary)
 
                 Text(project?.name ?? "Unassigned")
                     .font(.system(.headline, design: .rounded).weight(.bold))

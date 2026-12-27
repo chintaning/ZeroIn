@@ -746,7 +746,7 @@ struct CalendarTimelineView: View {
     }
 
     private func timelineBlockCard(_ block: TimelineSessionBlock, isCompact: Bool, day: Date) -> some View {
-        let color = themeManager.accentColor
+        let color = block.task.project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
         let isResizing = resizingSessionID == block.session.id
         let effectiveEndMinute = isResizing ? Double(resizingEndMinute ?? Int(block.startMinuteOfDay + block.durationMinutes)) : (block.startMinuteOfDay + block.durationMinutes)
         let effectiveDurationMinutes = max(15, effectiveEndMinute - block.startMinuteOfDay)

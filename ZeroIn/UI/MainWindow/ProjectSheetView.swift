@@ -159,6 +159,47 @@ struct ProjectSheetView: View {
 
                     Divider().opacity(0.35)
 
+                    HStack(spacing: 10) {
+                        Label("Color", systemImage: "paintpalette")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(.secondary)
+
+                        Spacer()
+
+                        HStack(spacing: 6) {
+                            ForEach(ProjectPalette.options) { option in
+                                let isSelected = colorHex.caseInsensitiveCompare(option.hex) == .orderedSame
+                                Button {
+                                    withAnimation(ZeroInMotion.fastEaseInCubic) {
+                                        colorHex = option.hex
+                                    }
+                                } label: {
+                                    Circle()
+                                        .fill(Color(hex: option.hex))
+                                        .frame(width: 16, height: 16)
+                                        .overlay {
+                                            if isSelected {
+                                                Circle()
+                                                    .strokeBorder(Color.white, lineWidth: 1.5)
+                                                    .padding(1)
+                                            }
+                                        }
+                                        .overlay {
+                                            if isSelected {
+                                                Circle()
+                                                    .strokeBorder(Color(hex: option.hex), lineWidth: 1.5)
+                                                    .padding(-2)
+                                            }
+                                        }
+                                }
+                                .buttonStyle(TactileButtonStyle())
+                                .help(option.name)
+                            }
+                        }
+                    }
+
+                    Divider().opacity(0.35)
+
                     AutoTagChipsEditor(
                         title: "Auto-Tag",
                         keywordString: $autoMatchKeyword,
