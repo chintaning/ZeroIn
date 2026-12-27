@@ -524,15 +524,15 @@ struct BentoWorkspaceView: View {
         let tasksSnapshot = allTasks.filter { !$0.isArchived }
         let sessionsSnapshot = allSessions
         Task { @MainActor in
+            defer { isRunningAISearch = false }
             let result = await IntelligenceService.shared.semanticSearchAndAnswer(
                 query: trimmed,
                 tasks: tasksSnapshot,
                 sessions: sessionsSnapshot
             )
-            withAnimation(.snappy(duration: 0.2)) {
+            withAnimation(ZeroInMotion.easeInCubic) {
                 aiSearchAnswer = result.answer
             }
-            isRunningAISearch = false
         }
     }
 

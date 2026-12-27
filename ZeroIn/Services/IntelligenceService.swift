@@ -151,8 +151,9 @@ final class IntelligenceService {
                 let session = LanguageModelSession(
                     instructions: "You are a crisp productivity parser for a macOS task & time tracker. Extract clean titles, matching project names, relative due days, priority, duration, and keywords."
                 )
-                let response = try await session.respond(to: prompt, generating: GenerableParsedTask.self)
-                let parsed = response.content
+                let parsed = try await withAITimeout(seconds: 5.0) {
+                    try await session.respond(to: prompt, generating: GenerableParsedTask.self).content
+                }
                 let cleanTitle = parsed.title.trimmingCharacters(in: .whitespacesAndNewlines)
                 let matchedProject = parsed.projectName.trimmingCharacters(in: .whitespacesAndNewlines)
                 let resolvedProject: String? = matchedProject.isEmpty
@@ -273,8 +274,10 @@ final class IntelligenceService {
                 let session = LanguageModelSession(
                     instructions: "Return concise, practical checklist subtasks (max 8 words each)."
                 )
-                let response = try await session.respond(to: prompt, generating: GenerableSubtaskList.self)
-                let items = response.content.subtasks
+                let content = try await withAITimeout(seconds: 5.0) {
+                    try await session.respond(to: prompt, generating: GenerableSubtaskList.self).content
+                }
+                let items = content.subtasks
                     .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                     .filter { !$0.isEmpty }
                 if !items.isEmpty { return Array(items.prefix(5)) }
@@ -314,8 +317,10 @@ final class IntelligenceService {
                 let session = LanguageModelSession(
                     instructions: "Return short app names (e.g. Xcode, Figma, Safari, Terminal, After Effects) or window keywords."
                 )
-                let response = try await session.respond(to: prompt, generating: GenerableKeywordList.self)
-                let items = response.content.keywords
+                let content = try await withAITimeout(seconds: 5.0) {
+                    try await session.respond(to: prompt, generating: GenerableKeywordList.self).content
+                }
+                let items = content.keywords
                     .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                     .filter { !$0.isEmpty }
                 if !items.isEmpty { return Array(items.prefix(4)) }
@@ -357,7 +362,11 @@ final class IntelligenceService {
 
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *), isAppleIntelligenceAvailable {
-            let taskSummary = tasks.prefix(40).map { t in
+            let todayStart = Calendar.current.startOfDay(for: .now)
+            let todaySeconds = sessions
+                .filter { $0.startTime >= todayStart }
+                .reduce(0.0) { $0 + $1.elapsedDuration() }
+            let taskSummary = tasks.prefix(30).map { t in
                 let proj = t.project?.name ?? "None"
                 let mins = Int(t.totalDuration() / 60)
                 let status = t.isCompleted ? "Done" : t.status.title
@@ -366,20 +375,23 @@ final class IntelligenceService {
 
             let prompt = """
             User query: "\(trimmed)"
+            Today's tracked time: \(TimeFormatting.formatCompact(todaySeconds))
             Tasks:
             \(taskSummary)
             """
             do {
                 let session = LanguageModelSession(
-                    instructions: "Match relevant task titles in order of relevance and give a concise 1-2 sentence answer using only the provided task data."
+                    instructions: "Match relevant task titles in order of relevance and give a concise 1-2 sentence answer using only the provided task and time data."
                 )
-                let response = try await session.respond(to: prompt, generating: GenerableSearchMatch.self)
-                let titles = response.content.matchingTitles.map { $0.lowercased() }
+                let content = try await withAITimeout(seconds: 5.0) {
+                    try await session.respond(to: prompt, generating: GenerableSearchMatch.self).content
+                }
+                let titles = content.matchingTitles.map { $0.lowercased() }
                 let matched = tasks.filter { task in
                     titles.contains { $0.contains(task.title.lowercased()) || task.title.lowercased().contains($0) }
                 }
                 let finalTasks = matched.isEmpty ? heuristicSearch(query: trimmed, tasks: tasks) : matched
-                return (finalTasks, response.content.directAnswer)
+                return (finalTasks, content.directAnswer)
             } catch {}
         }
         #endif
@@ -550,8 +562,9 @@ final class IntelligenceService {
             """
             do {
                 let session = LanguageModelSession(instructions: "Be concise, practical, and encouraging.")
-                let response = try await session.respond(to: prompt)
-                let text = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                let text = try await withAITimeout(seconds: 5.0) {
+                    try await session.respond(to: prompt).content.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
                 if !text.isEmpty { return text }
             } catch {}
         }
@@ -577,8 +590,9 @@ final class IntelligenceService {
             """
             do {
                 let session = LanguageModelSession(instructions: "Write a clean, professional weekly progress summary with bullet highlights.")
-                let response = try await session.respond(to: prompt)
-                let text = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                let text = try await withAITimeout(seconds: 5.0) {
+                    try await session.respond(to: prompt).content.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
                 if !text.isEmpty { return text }
             } catch {}
         }
@@ -601,6 +615,26 @@ final class IntelligenceService {
             return max(15, min(240, mins))
         }
         return nil
+    }
+
+    private func withAITimeout<T: Sendable>(
+        seconds: Double,
+        operation: @escaping @Sendable () async throws -> T
+    ) async throws -> T {
+        try await withThrowingTaskGroup(of: T.self) { group in
+            group.addTask {
+                try await operation()
+            }
+            group.addTask {
+                try await Task.sleep(for: .seconds(seconds))
+                throw CancellationError()
+            }
+            guard let first = try await group.next() else {
+                throw CancellationError()
+            }
+            group.cancelAll()
+            return first
+        }
     }
 }
 
