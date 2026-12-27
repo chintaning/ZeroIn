@@ -65,6 +65,8 @@ final class NotificationService: MilestoneScheduling {
         static let morningDigestEnabled = "zeroin.morningDigest.enabled"
         static let morningDigestHour = "zeroin.morningDigest.hour"
         static let morningDigestMinute = "zeroin.morningDigest.minute"
+        static let timeBlockReminderEnabled = "zeroin.timeblock.enabled"
+        static let timeBlockReminderMinutes = "zeroin.timeblock.leadMinutes"
     }
 
     private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
@@ -75,10 +77,12 @@ final class NotificationService: MilestoneScheduling {
     private var digestRefreshTask: Task<Void, Never>?
     private var milestoneScheduleTask: Task<Void, Never>?
     private var digestScheduleTask: Task<Void, Never>?
+    private var timeBlockScheduleTask: Task<Void, Never>?
 
     private nonisolated static let identifierPrefix = "zeroin.milestone."
     private nonisolated static let pomodoroPrefix = "zeroin.pomodoro."
     private nonisolated static let morningDigestPrefix = "zeroin.morningDigest."
+    private nonisolated static let timeBlockPrefix = "zeroin.timeblock."
     nonisolated static let autoMatchCategoryIdentifier = "zeroin.autoMatchPrompt"
     nonisolated static let autoMatchStartActionIdentifier = "zeroin.autoMatch.startTask"
 
@@ -102,6 +106,27 @@ final class NotificationService: MilestoneScheduling {
         }
         if userDefaults.object(forKey: SettingsKey.morningDigestMinute) == nil {
             userDefaults.set(0, forKey: SettingsKey.morningDigestMinute)
+        }
+        if userDefaults.object(forKey: SettingsKey.timeBlockReminderEnabled) == nil {
+            userDefaults.set(true, forKey: SettingsKey.timeBlockReminderEnabled)
+        }
+        if userDefaults.object(forKey: SettingsKey.timeBlockReminderMinutes) == nil {
+            userDefaults.set(10, forKey: SettingsKey.timeBlockReminderMinutes)
+        }
+    }
+
+    var timeBlockReminderEnabled: Bool {
+        get { userDefaults.bool(forKey: SettingsKey.timeBlockReminderEnabled) }
+        set { userDefaults.set(newValue, forKey: SettingsKey.timeBlockReminderEnabled) }
+    }
+
+    var timeBlockReminderMinutes: Int {
+        get {
+            let value = userDefaults.integer(forKey: SettingsKey.timeBlockReminderMinutes)
+            return value > 0 ? min(120, value) : 10
+        }
+        set {
+            userDefaults.set(max(1, min(120, newValue)), forKey: SettingsKey.timeBlockReminderMinutes)
         }
     }
 
@@ -322,8 +347,126 @@ final class NotificationService: MilestoneScheduling {
                     try? await Task.sleep(for: .milliseconds(400))
                     guard !Task.isCancelled, let self else { return }
                     self.refreshMorningDigest(using: container)
+                    self.refreshTimeBlockReminders(using: container)
                 }
             }
+        }
+    }
+
+    func refreshTimeBlockReminders(using container: ModelContainer) {
+        let now = Date.now
+        let descriptor = FetchDescriptor<TimeSession>(
+            predicate: #Predicate<TimeSession> { $0.startTime > now },
+            sortBy: [SortDescriptor(\TimeSession.startTime)]
+        )
+        let sessions = (try? container.mainContext.fetch(descriptor)) ?? []
+        scheduleTimeBlockReminders(sessions: sessions, now: now)
+    }
+
+    func scheduleTimeBlockReminders(
+        sessions: [TimeSession],
+        now: Date = .now,
+        calendar: Calendar = .current
+    ) {
+        guard isAppBundle else { return }
+        guard timeBlockReminderEnabled else {
+            cancelTimeBlockReminders()
+            return
+        }
+
+        requestAuthorizationIfNeeded()
+
+        let reminders = Self.upcomingTimeBlockReminders(
+            sessions: sessions,
+            leadMinutes: timeBlockReminderMinutes,
+            now: now
+        )
+
+        var newRequests: [UNNotificationRequest] = []
+        for item in reminders {
+            let content = UNMutableNotificationContent()
+            content.title = item.title
+            content.body = item.body
+            content.sound = .default
+
+            let interval = max(1, item.fireDate.timeIntervalSince(now))
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+            let identifier = "\(Self.timeBlockPrefix)\(item.sessionID.uuidString)"
+            newRequests.append(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+        }
+
+        let previousTask = timeBlockScheduleTask
+        timeBlockScheduleTask = Task {
+            await previousTask?.value
+            let center = UNUserNotificationCenter.current()
+            let pending = await center.pendingNotificationRequests()
+            let oldIDs = pending
+                .map(\.identifier)
+                .filter { $0.hasPrefix(Self.timeBlockPrefix) }
+            if !oldIDs.isEmpty {
+                center.removePendingNotificationRequests(withIdentifiers: oldIDs)
+            }
+            for request in newRequests {
+                try? await center.add(request)
+            }
+        }
+    }
+
+    func cancelTimeBlockReminders() {
+        guard isAppBundle else { return }
+        let previousTask = timeBlockScheduleTask
+        timeBlockScheduleTask = Task {
+            await previousTask?.value
+            let center = UNUserNotificationCenter.current()
+            let requests = await center.pendingNotificationRequests()
+            let ids = requests
+                .map(\.identifier)
+                .filter { $0.hasPrefix(Self.timeBlockPrefix) }
+            if !ids.isEmpty {
+                center.removePendingNotificationRequests(withIdentifiers: ids)
+            }
+        }
+    }
+
+    static func upcomingTimeBlockReminders(
+        sessions: [TimeSession],
+        leadMinutes: Int,
+        now: Date = .now,
+        maxCount: Int = 32
+    ) -> [(sessionID: UUID, fireDate: Date, title: String, body: String)] {
+        let clampedLead = max(1, min(120, leadMinutes))
+        let leadSeconds = TimeInterval(clampedLead * 60)
+
+        let upcoming = sessions
+            .filter { session in
+                guard session.startTime > now, let task = session.task else { return false }
+                return !task.isCompleted && !task.isArchived
+            }
+            .sorted { $0.startTime < $1.startTime }
+            .prefix(maxCount)
+
+        return upcoming.map { session in
+            let rawTitle = session.task?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let taskTitle = rawTitle.isEmpty ? "Scheduled Task" : rawTitle
+            let startText = session.startTime.formatted(date: .omitted, time: .shortened)
+
+            let leadFireDate = session.startTime.addingTimeInterval(-leadSeconds)
+            let fireDate: Date
+            let body: String
+            if leadFireDate > now {
+                fireDate = leadFireDate
+                body = "Starts in \(clampedLead) min at \(startText)"
+            } else {
+                fireDate = now.addingTimeInterval(3)
+                body = "Starts soon at \(startText)"
+            }
+
+            return (
+                sessionID: session.id,
+                fireDate: fireDate,
+                title: "Upcoming Block · \(taskTitle)",
+                body: body
+            )
         }
     }
 

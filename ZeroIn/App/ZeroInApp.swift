@@ -62,6 +62,7 @@ struct ZeroInApp: App {
                     updateService.checkOnLaunchIfNeeded()
                     NotificationService.shared.observeModelChanges(container: persistenceController.container)
                     NotificationService.shared.refreshMorningDigest(using: persistenceController.container)
+                    NotificationService.shared.refreshTimeBlockReminders(using: persistenceController.container)
                 }
         }
         .windowStyle(.hiddenTitleBar)

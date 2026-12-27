@@ -227,6 +227,23 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Scheduled Time Blocks") {
+                Toggle("Notify before blocked time starts", isOn: timeBlockReminderEnabledBinding)
+
+                if notificationService.timeBlockReminderEnabled {
+                    Picker("Remind me before", selection: timeBlockLeadMinutesBinding) {
+                        Text("5 minutes").tag(5)
+                        Text("10 minutes").tag(10)
+                        Text("15 minutes").tag(15)
+                        Text("30 minutes").tag(30)
+                    }
+                }
+
+                Text("Sends a notification before any future time block you schedule on the Calendar.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Updates") {
                 Toggle("Automatically check for updates", isOn: autoCheckBinding)
 
@@ -369,6 +386,26 @@ struct SettingsView: View {
         Binding(
             get: { autoTrackingService.autoMatchMode },
             set: { autoTrackingService.autoMatchMode = $0 }
+        )
+    }
+
+    private var timeBlockReminderEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { notificationService.timeBlockReminderEnabled },
+            set: { newValue in
+                notificationService.timeBlockReminderEnabled = newValue
+                notificationService.refreshTimeBlockReminders(using: PersistenceController.shared.container)
+            }
+        )
+    }
+
+    private var timeBlockLeadMinutesBinding: Binding<Int> {
+        Binding(
+            get: { notificationService.timeBlockReminderMinutes },
+            set: { newValue in
+                notificationService.timeBlockReminderMinutes = newValue
+                notificationService.refreshTimeBlockReminders(using: PersistenceController.shared.container)
+            }
         )
     }
 

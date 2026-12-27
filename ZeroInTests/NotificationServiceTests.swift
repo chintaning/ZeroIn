@@ -68,4 +68,43 @@ final class NotificationServiceTests: XCTestCase {
         XCTAssertEqual(cal.component(.day, from: dates[0]), 21)
         XCTAssertEqual(cal.component(.day, from: dates[1]), 22)
     }
+
+    func testUpcomingTimeBlockRemindersSchedulesLeadTimeAndFiltersPastOrCompleted() {
+        let cal = calendar
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 12, minute: 0))!
+
+        let activeTask = TaskItem(title: "Design review")
+        let completedTask = TaskItem(title: "Done task", isCompleted: true)
+        let archivedTask = TaskItem(title: "Old task", isArchived: true)
+
+        let futureStart = cal.date(byAdding: .minute, value: 45, to: now)!
+        let futureEnd = cal.date(byAdding: .minute, value: 75, to: now)!
+        let soonStart = cal.date(byAdding: .minute, value: 5, to: now)!
+        let soonEnd = cal.date(byAdding: .minute, value: 35, to: now)!
+        let pastStart = cal.date(byAdding: .minute, value: -30, to: now)!
+        let pastEnd = cal.date(byAdding: .minute, value: -10, to: now)!
+
+        let futureSession = TimeSession(startTime: futureStart, endTime: futureEnd, task: activeTask)
+        let soonSession = TimeSession(startTime: soonStart, endTime: soonEnd, task: activeTask)
+        let pastSession = TimeSession(startTime: pastStart, endTime: pastEnd, task: activeTask)
+        let completedSession = TimeSession(startTime: futureStart, endTime: futureEnd, task: completedTask)
+        let archivedSession = TimeSession(startTime: futureStart, endTime: futureEnd, task: archivedTask)
+
+        let reminders = NotificationService.upcomingTimeBlockReminders(
+            sessions: [futureSession, soonSession, pastSession, completedSession, archivedSession],
+            leadMinutes: 10,
+            now: now
+        )
+
+        XCTAssertEqual(reminders.count, 2)
+        XCTAssertEqual(reminders[0].sessionID, soonSession.id)
+        XCTAssertEqual(reminders[0].title, "Upcoming Block · Design review")
+        XCTAssertTrue(reminders[0].body.hasPrefix("Starts soon at"))
+        XCTAssertEqual(reminders[0].fireDate.timeIntervalSince(now), 3, accuracy: 0.1)
+
+        XCTAssertEqual(reminders[1].sessionID, futureSession.id)
+        XCTAssertEqual(reminders[1].title, "Upcoming Block · Design review")
+        XCTAssertTrue(reminders[1].body.hasPrefix("Starts in 10 min at"))
+        XCTAssertEqual(reminders[1].fireDate, cal.date(byAdding: .minute, value: 35, to: now)!)
+    }
 }
