@@ -110,6 +110,8 @@ final class TimerEngine {
     private(set) var activeTasksOrdered: [TaskItem] = []
     private(set) var currentTime: Date
     var pendingOpenTaskID: UUID?
+    var pendingOpenTabRawValue: String?
+    var pendingOpenNewTask: Bool = false
 
     var activeTask: TaskItem? {
         activeTasksOrdered.last

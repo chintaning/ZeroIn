@@ -64,6 +64,10 @@ struct ZeroInApp: App {
                     NotificationService.shared.refreshMorningDigest(using: persistenceController.container)
                     NotificationService.shared.refreshTimeBlockReminders(using: persistenceController.container)
                     BackupService.shared.backupIfNeeded(container: persistenceController.container)
+                    WidgetSyncService.shared.observe(container: persistenceController.container, timerEngine: timerEngine)
+                }
+                .onOpenURL { url in
+                    handleWidgetURL(url)
                 }
         }
         .windowStyle(.hiddenTitleBar)
@@ -109,5 +113,40 @@ struct ZeroInApp: App {
         appDelegate.showDockIconIfNeeded()
         openSettings()
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func handleWidgetURL(_ url: URL) {
+        guard let command = WidgetCommand.parse(url: url) else { return }
+        let context = persistenceController.container.mainContext
+
+        switch command {
+        case .openToday:
+            timerEngine.pendingOpenTabRawValue = BentoWorkspaceTab.focusToday.rawValue
+            openMainWindow()
+        case .openInsights:
+            timerEngine.pendingOpenTabRawValue = BentoWorkspaceTab.insights.rawValue
+            openMainWindow()
+        case .newTask:
+            timerEngine.pendingOpenNewTask = true
+            openMainWindow()
+        case .toggleActive:
+            timerEngine.toggleActiveOrLastTask()
+            WidgetSyncService.shared.syncNow()
+        case .toggleTask(let id):
+            let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate { $0.id == id })
+            if let task = (try? context.fetch(descriptor))?.first {
+                timerEngine.toggle(task: task)
+                WidgetSyncService.shared.syncNow()
+            }
+        case .completeTask(let id):
+            let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate { $0.id == id })
+            if let task = (try? context.fetch(descriptor))?.first {
+                timerEngine.toggleCompletion(for: task)
+                WidgetSyncService.shared.syncNow()
+            }
+        case .openTask(let id):
+            timerEngine.pendingOpenTaskID = id
+            openMainWindow()
+        }
     }
 }

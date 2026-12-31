@@ -5,6 +5,7 @@ enum BentoWorkspaceTab: String, CaseIterable, Identifiable {
     case focusToday = "Today"
     case allProjects = "Projects"
     case calendar = "Calendar"
+    case insights = "Insights"
     case history = "History"
 
     var id: String { rawValue }
@@ -358,6 +359,11 @@ struct BentoWorkspaceView: View {
                     if activeTab == .history {
                         HistoryView(showSidebarToggle: false)
                             .transition(.opacity)
+                    } else if activeTab == .insights {
+                        InsightsView(onOpenToday: {
+                            selectTab(.focusToday)
+                        })
+                        .transition(.opacity)
                     } else if activeTab == .calendar {
                         CalendarTimelineView(selectedTask: $selectedTask)
                             .transition(.opacity)
@@ -428,6 +434,15 @@ struct BentoWorkspaceView: View {
         .animation(.snappy(duration: 0.22), value: timerEngine.activeTask?.id)
         .animation(.snappy(duration: 0.2), value: timerEngine.undoToast?.id)
         .onAppear {
+            if let tabRaw = timerEngine.pendingOpenTabRawValue,
+               let tab = BentoWorkspaceTab(rawValue: tabRaw) {
+                timerEngine.pendingOpenTabRawValue = nil
+                selectTab(tab)
+            }
+            if timerEngine.pendingOpenNewTask {
+                timerEngine.pendingOpenNewTask = false
+                onNewTask(nil)
+            }
             DispatchQueue.main.async {
                 isSearchFocused = false
                 NSApp.keyWindow?.makeFirstResponder(nil)
@@ -447,6 +462,16 @@ struct BentoWorkspaceView: View {
                     return event
                 }
             }
+        }
+        .onChange(of: timerEngine.pendingOpenTabRawValue) { _, newValue in
+            guard let newValue, let tab = BentoWorkspaceTab(rawValue: newValue) else { return }
+            timerEngine.pendingOpenTabRawValue = nil
+            selectTab(tab)
+        }
+        .onChange(of: timerEngine.pendingOpenNewTask) { _, shouldOpen in
+            guard shouldOpen else { return }
+            timerEngine.pendingOpenNewTask = false
+            onNewTask(nil)
         }
         .onDisappear {
             if let undoKeyMonitor {
@@ -562,10 +587,12 @@ struct BentoWorkspaceView: View {
                 .keyboardShortcut("2", modifiers: .command)
             Button("") { selectTab(.calendar) }
                 .keyboardShortcut("3", modifiers: .command)
-            Button("") { selectTab(.history) }
+            Button("") { selectTab(.insights) }
                 .keyboardShortcut("4", modifiers: .command)
+            Button("") { selectTab(.history) }
+                .keyboardShortcut("5", modifiers: .command)
             Button("") {
-                if activeTab == .history || activeTab == .calendar {
+                if activeTab == .history || activeTab == .calendar || activeTab == .insights {
                     selectTab(.focusToday)
                 }
                 isSearchFocused = true
@@ -711,7 +738,7 @@ struct BentoWorkspaceView: View {
             Spacer(minLength: 4)
 
             // Search Pill
-            if activeTab != .history && activeTab != .calendar {
+            if activeTab != .history && activeTab != .calendar && activeTab != .insights {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
                         .font(.caption.weight(.semibold))
@@ -1102,35 +1129,46 @@ struct BentoWorkspaceView: View {
         let filledSegments = Int((ratio * Double(segmentCount)).rounded())
 
         return VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Label("Today's Progress", systemImage: "star.fill")
-                    .font(.system(.headline, design: .rounded).weight(.bold))
-                    .foregroundStyle(.primary)
+            Button {
+                selectTab(.insights)
+            } label: {
+                HStack {
+                    HStack(spacing: 5) {
+                        Label("Today's Progress", systemImage: "star.fill")
+                            .font(.system(.headline, design: .rounded).weight(.bold))
+                            .foregroundStyle(.primary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.tertiary)
+                    }
 
-                Spacer()
+                    Spacer()
 
-                let goalSeconds = TimeInterval(max(1, timerEngine.dailyGoalMinutes) * 60)
-                let goalRatio = min(1.0, max(0.0, todayTrackedDuration / goalSeconds))
-                let goalLabel = "\(TimeFormatting.formatCompact(todayTrackedDuration)) / \(TimeFormatting.formatCompact(goalSeconds))"
-                HStack(spacing: 6) {
-                    Text(goalLabel)
-                        .font(.caption2.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Capsule()
-                        .fill(Color.primary.opacity(0.12))
-                        .frame(width: 44, height: 5)
-                        .overlay(alignment: .leading) {
-                            Capsule()
-                                .fill(themeManager.accentFill(for: colorScheme))
-                                .frame(width: max(goalRatio > 0 ? 5 : 0, 44 * goalRatio), height: 5)
-                        }
-                        .clipShape(Capsule())
+                    let goalSeconds = TimeInterval(max(1, timerEngine.dailyGoalMinutes) * 60)
+                    let goalRatio = min(1.0, max(0.0, todayTrackedDuration / goalSeconds))
+                    let goalLabel = "\(TimeFormatting.formatCompact(todayTrackedDuration)) / \(TimeFormatting.formatCompact(goalSeconds))"
+                    HStack(spacing: 6) {
+                        Text(goalLabel)
+                            .font(.caption2.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Capsule()
+                            .fill(Color.primary.opacity(0.12))
+                            .frame(width: 44, height: 5)
+                            .overlay(alignment: .leading) {
+                                Capsule()
+                                    .fill(themeManager.accentFill(for: colorScheme))
+                                    .frame(width: max(goalRatio > 0 ? 5 : 0, 44 * goalRatio), height: 5)
+                            }
+                            .clipShape(Capsule())
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3.5)
+                    .background(Capsule().fill(Color.primary.opacity(0.06)))
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3.5)
-                .background(Capsule().fill(Color.primary.opacity(0.06)))
-                .help("Daily focus goal")
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .help("Open Focus & Insights dashboard")
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(String(format: "%02d", completedToday))

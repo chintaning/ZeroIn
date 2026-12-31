@@ -60,6 +60,16 @@
 		A10000000000000000000001 /* IntelligenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* IntelligenceService.swift */; };
 		A10000000000000000000002 /* ZeroInAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* ZeroInAppIntents.swift */; };
 		A10000000000000000000004 /* BackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* BackupService.swift */; };
+		A10000000000000000000005 /* FocusInsightsCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* FocusInsightsCalculator.swift */; };
+		A10000000000000000000006 /* InsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000006 /* InsightsView.swift */; };
+		A10000000000000000000007 /* WidgetSharedModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* WidgetSharedModels.swift */; };
+		A10000000000000000000008 /* WidgetSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* WidgetSyncService.swift */; };
+		A10000000000000000000009 /* FocusInsightsCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009 /* FocusInsightsCalculatorTests.swift */; };
+		A10000000000000000000010 /* WidgetSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* WidgetSnapshotTests.swift */; };
+		B10000000000000000000001 /* WidgetSharedModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* WidgetSharedModels.swift */; };
+		B10000000000000000000002 /* ZeroInWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* ZeroInWidgetIntents.swift */; };
+		B10000000000000000000003 /* ZeroInWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* ZeroInWidgetBundle.swift */; };
+		B10000000000000000000004 /* ZeroInWidgetsExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B20000000000000000000001 /* ZeroInWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A10000000000000000000003 /* IntelligenceServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* IntelligenceServiceTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -70,6 +80,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 35E0C193861F9E0BC9EF64DD;
 			remoteInfo = ZeroIn;
+		};
+		B30000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 457971AC09364C33D13B4D94 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B40000000000000000000001;
+			remoteInfo = ZeroInWidgetsExtension;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -95,6 +112,17 @@
 		A20000000000000000000001 /* IntelligenceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntelligenceService.swift; sourceTree = "<group>"; };
 		A20000000000000000000002 /* ZeroInAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZeroInAppIntents.swift; sourceTree = "<group>"; };
 		A20000000000000000000004 /* BackupService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupService.swift; sourceTree = "<group>"; };
+		A20000000000000000000005 /* FocusInsightsCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusInsightsCalculator.swift; sourceTree = "<group>"; };
+		A20000000000000000000006 /* InsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightsView.swift; sourceTree = "<group>"; };
+		A20000000000000000000007 /* WidgetSharedModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSharedModels.swift; sourceTree = "<group>"; };
+		A20000000000000000000008 /* WidgetSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSyncService.swift; sourceTree = "<group>"; };
+		A20000000000000000000009 /* FocusInsightsCalculatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusInsightsCalculatorTests.swift; sourceTree = "<group>"; };
+		A20000000000000000000010 /* WidgetSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotTests.swift; sourceTree = "<group>"; };
+		B20000000000000000000001 /* ZeroInWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ZeroInWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B20000000000000000000002 /* ZeroInWidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZeroInWidgetIntents.swift; sourceTree = "<group>"; };
+		B20000000000000000000003 /* ZeroInWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZeroInWidgetBundle.swift; sourceTree = "<group>"; };
+		B20000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B20000000000000000000005 /* ZeroInWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ZeroInWidgets.entitlements; sourceTree = "<group>"; };
 		A20000000000000000000003 /* IntelligenceServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntelligenceServiceTests.swift; sourceTree = "<group>"; };
 		5F13501296AFC50A727A21CC /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarController.swift; sourceTree = "<group>"; };
 		6062782EB92C1ED5639AAB48 /* HistoryAndFormattingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryAndFormattingTests.swift; sourceTree = "<group>"; };
@@ -149,7 +177,28 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B50000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B60000000000000000000001 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B10000000000000000000004 /* ZeroInWidgetsExtension.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXGroup section */
 		06428E61637FC1F83D0C63A2 /* UI */ = {
@@ -179,6 +228,7 @@
 				3F1FDA0A504835FFBD599131 /* TaskDetailView.swift */,
 				0C06E3F06D894689B990972A /* TaskListView.swift */,
 				2F3BC5AF2D5CA701CBD73641 /* HistoryView.swift */,
+				A20000000000000000000006 /* InsightsView.swift */,
 				85E4C881FC16AD31A1780988 /* SettingsView.swift */,
 				01A84D169C886859E32FF88C /* UpdateSheetView.swift */,
 			);
@@ -208,6 +258,8 @@
 				F3FD24552BF96B66435233BA /* CalendarTimelineTests.swift */,
 				D3E4F5A6B7C89980716A5B61 /* AutoTrackingServiceTests.swift */,
 				A20000000000000000000003 /* IntelligenceServiceTests.swift */,
+				A20000000000000000000009 /* FocusInsightsCalculatorTests.swift */,
+				A20000000000000000000010 /* WidgetSnapshotTests.swift */,
 			);
 			path = ZeroInTests;
 			sourceTree = "<group>";
@@ -217,6 +269,7 @@
 			children = (
 				E10A0FEC4598C0F434A2AAC3 /* ZeroIn.app */,
 				364CCCC27DE1C7F038B43AF6 /* ZeroInTests.xctest */,
+				B20000000000000000000001 /* ZeroInWidgetsExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -225,6 +278,7 @@
 			isa = PBXGroup;
 			children = (
 				B16BCB29A4B1A2586E119F72 /* ZeroIn */,
+				B70000000000000000000001 /* ZeroInWidgets */,
 				3354AD77CE29DB4588750577 /* ZeroInTests */,
 				5151B46607EBC8890D8DFCC2 /* Products */,
 			);
@@ -247,6 +301,9 @@
 				A20000000000000000000001 /* IntelligenceService.swift */,
 				A20000000000000000000002 /* ZeroInAppIntents.swift */,
 				A20000000000000000000004 /* BackupService.swift */,
+				A20000000000000000000005 /* FocusInsightsCalculator.swift */,
+				A20000000000000000000007 /* WidgetSharedModels.swift */,
+				A20000000000000000000008 /* WidgetSyncService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -296,6 +353,17 @@
 			path = MenuBar;
 			sourceTree = "<group>";
 		};
+		B70000000000000000000001 /* ZeroInWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				B20000000000000000000002 /* ZeroInWidgetIntents.swift */,
+				B20000000000000000000003 /* ZeroInWidgetBundle.swift */,
+				B20000000000000000000004 /* Info.plist */,
+				B20000000000000000000005 /* ZeroInWidgets.entitlements */,
+			);
+			path = ZeroInWidgets;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -306,10 +374,12 @@
 				44D52C8C8D7CAD3725F110BE /* Sources */,
 				A1C7FE9A70E6969F92CF8B2D /* Frameworks */,
 				A9B436629DA4ED52C3EAD6AF /* Resources */,
+				B60000000000000000000001 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B80000000000000000000001 /* PBXTargetDependency */,
 			);
 			name = ZeroIn;
 			productName = ZeroIn;
@@ -333,6 +403,23 @@
 			productName = ZeroInTests;
 			productReference = 364CCCC27DE1C7F038B43AF6 /* ZeroInTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		B40000000000000000000001 /* ZeroInWidgetsExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B90000000000000000000001 /* Build configuration list for PBXNativeTarget "ZeroInWidgetsExtension" */;
+			buildPhases = (
+				BA0000000000000000000001 /* Sources */,
+				B50000000000000000000001 /* Frameworks */,
+				BB0000000000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ZeroInWidgetsExtension;
+			productName = ZeroInWidgetsExtension;
+			productReference = B20000000000000000000001 /* ZeroInWidgetsExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -359,6 +446,7 @@
 			targets = (
 				35E0C193861F9E0BC9EF64DD /* ZeroIn */,
 				C687E458E2312DC7F090A945 /* ZeroInTests */,
+				B40000000000000000000001 /* ZeroInWidgetsExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -376,6 +464,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				B8AC1D188E57AAA305899A40 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB0000000000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -409,6 +504,10 @@
 				A10000000000000000000001 /* IntelligenceService.swift in Sources */,
 				A10000000000000000000002 /* ZeroInAppIntents.swift in Sources */,
 				A10000000000000000000004 /* BackupService.swift in Sources */,
+				A10000000000000000000005 /* FocusInsightsCalculator.swift in Sources */,
+				A10000000000000000000006 /* InsightsView.swift in Sources */,
+				A10000000000000000000007 /* WidgetSharedModels.swift in Sources */,
+				A10000000000000000000008 /* WidgetSyncService.swift in Sources */,
 				00859F04E4FA00417A522667 /* ColorPalette.swift in Sources */,
 				4BFBC91BC557537E92CF2E0E /* DesignSystem.swift in Sources */,
 				8E3F3BF66BFC167C536F3761 /* TaskRowView.swift in Sources */,
@@ -446,6 +545,18 @@
 				8CD06BB60BAC482D092057D7 /* CalendarTimelineTests.swift in Sources */,
 				C3D4E5F6A7B80910213A4B61 /* AutoTrackingServiceTests.swift in Sources */,
 				A10000000000000000000003 /* IntelligenceServiceTests.swift in Sources */,
+				A10000000000000000000009 /* FocusInsightsCalculatorTests.swift in Sources */,
+				A10000000000000000000010 /* WidgetSnapshotTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BA0000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000001 /* WidgetSharedModels.swift in Sources */,
+				B10000000000000000000002 /* ZeroInWidgetIntents.swift in Sources */,
+				B10000000000000000000003 /* ZeroInWidgetBundle.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -456,6 +567,11 @@
 			isa = PBXTargetDependency;
 			target = 35E0C193861F9E0BC9EF64DD /* ZeroIn */;
 			targetProxy = 310D6E7E8B0D081817CB2F56 /* PBXContainerItemProxy */;
+		};
+		B80000000000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B40000000000000000000001 /* ZeroInWidgetsExtension */;
+			targetProxy = B30000000000000000000001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -621,6 +737,50 @@
 			};
 			name = Release;
 		};
+		BC0000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ZeroInWidgets/ZeroInWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				DEAD_CODE_STRIPPING = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ZeroInWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zeroin.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		BC0000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ZeroInWidgets/ZeroInWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				DEAD_CODE_STRIPPING = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ZeroInWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 1.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zeroin.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -647,6 +807,15 @@
 			buildConfigurations = (
 				50ECD4702B793F205298F14A /* Debug */,
 				44ECA1ACAF7711171E8DDDE9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B90000000000000000000001 /* Build configuration list for PBXNativeTarget "ZeroInWidgetsExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC0000000000000000000001 /* Debug */,
+				BC0000000000000000000002 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
