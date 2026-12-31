@@ -128,6 +128,16 @@ struct SettingsView: View {
                                 Text(mode.rawValue).tag(mode)
                             }
                         }
+
+                        if autoTrackingService.autoMatchMode == .askWithNotification {
+                            Picker("Wait before notifying", selection: autoMatchMinimumMinutesBinding) {
+                                Text("1 minute").tag(1)
+                                Text("2 minutes").tag(2)
+                                Text("3 minutes").tag(3)
+                                Text("5 minutes").tag(5)
+                                Text("10 minutes").tag(10)
+                            }
+                        }
                     }
                 }
 
@@ -400,6 +410,13 @@ struct SettingsView: View {
         Binding(
             get: { autoTrackingService.autoMatchMode },
             set: { autoTrackingService.autoMatchMode = $0 }
+        )
+    }
+
+    private var autoMatchMinimumMinutesBinding: Binding<Int> {
+        Binding(
+            get: { autoTrackingService.autoMatchMinimumMinutes },
+            set: { autoTrackingService.autoMatchMinimumMinutes = $0 }
         )
     }
 

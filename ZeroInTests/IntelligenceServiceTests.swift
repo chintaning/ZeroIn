@@ -65,4 +65,26 @@ final class IntelligenceServiceTests: XCTestCase {
         )
         XCTAssertEqual(match?.id, xcodeTask.id)
     }
+
+    func testHeuristicAnswerSupportsYesterdayQueries() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 15, minute: 0))!
+        let yesterdayStart = cal.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 10, minute: 0))!
+        let yesterdayEnd = cal.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 11, minute: 30))!
+
+        let task = TaskItem(title: "Edit promo video")
+        let ySession = TimeSession(startTime: yesterdayStart, endTime: yesterdayEnd, task: task)
+        task.sessions = [ySession]
+
+        let answer = service.heuristicAnswer(
+            query: "what did I work on yesterday?",
+            tasks: [task],
+            sessions: [ySession],
+            now: now
+        )
+        XCTAssertTrue(answer.contains("Yesterday"))
+        XCTAssertTrue(answer.contains("1h 30m"))
+        XCTAssertTrue(answer.contains("Edit promo video"))
+    }
 }

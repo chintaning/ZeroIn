@@ -34,6 +34,7 @@ final class AutoTrackingService {
         static let isWindowTitleTrackingEnabled = "zeroin.autoTracking.isWindowTitleTrackingEnabled"
         static let isAutoLogMatchedTasksEnabled = "zeroin.autoTracking.isAutoLogMatchedTasksEnabled"
         static let autoMatchMode = "zeroin.autoTracking.autoMatchMode"
+        static let autoMatchMinimumMinutes = "zeroin.autoTracking.autoMatchMinimumMinutes"
         static let excludedApps = "zeroin.autoTracking.excludedApps"
         static let lastHeartbeat = "zeroin.autoTracking.lastHeartbeat"
     }
@@ -136,8 +137,25 @@ final class AutoTrackingService {
     var autoMatchMode: AutoMatchMode {
         didSet {
             userDefaults.set(autoMatchMode.rawValue, forKey: Key.autoMatchMode)
+            if autoMatchMode != .askWithNotification {
+                clearPendingAutoMatch()
+            }
         }
     }
+
+    /// Minimum continuous minutes in a matched window before sending the "Working on this?" notification.
+    var autoMatchMinimumMinutes: Int {
+        didSet {
+            let clamped = max(1, min(30, autoMatchMinimumMinutes))
+            if autoMatchMinimumMinutes != clamped {
+                autoMatchMinimumMinutes = clamped
+            }
+            userDefaults.set(clamped, forKey: Key.autoMatchMinimumMinutes)
+        }
+    }
+
+    private var pendingMatchTaskID: UUID?
+    private var pendingMatchStartTime: Date?
 
     /// Cached Accessibility trust state so Settings UI updates cleanly.
     private(set) var hasAccessibilityPermission: Bool = AXIsProcessTrusted()
@@ -210,6 +228,8 @@ final class AutoTrackingService {
         }
         let savedMode = userDefaults.string(forKey: Key.autoMatchMode) ?? AutoMatchMode.askWithNotification.rawValue
         self.autoMatchMode = AutoMatchMode(rawValue: savedMode) ?? .askWithNotification
+        let savedMinMinutes = userDefaults.integer(forKey: Key.autoMatchMinimumMinutes)
+        self.autoMatchMinimumMinutes = savedMinMinutes > 0 ? max(1, min(30, savedMinMinutes)) : 2
         self.excludedApps = (userDefaults.dictionary(forKey: Key.excludedApps) as? [String: String]) ?? [:]
     }
 
@@ -490,10 +510,23 @@ final class AutoTrackingService {
             case .askWithNotification:
                 let lastPrompt = lastPromptedTaskTimes[matchedTask.id] ?? .distantPast
                 if now.timeIntervalSince(lastPrompt) >= 20 * 60 {
-                    lastPromptedTaskTimes[matchedTask.id] = now
-                    matchPromptHandler(matchedTask, appName, windowTitle)
+                    let minSeconds = TimeInterval(autoMatchMinimumMinutes * 60)
+                    if pendingMatchTaskID == matchedTask.id, let start = pendingMatchStartTime {
+                        if now.timeIntervalSince(start) >= minSeconds {
+                            lastPromptedTaskTimes[matchedTask.id] = now
+                            clearPendingAutoMatch()
+                            matchPromptHandler(matchedTask, appName, windowTitle)
+                        }
+                    } else {
+                        pendingMatchTaskID = matchedTask.id
+                        pendingMatchStartTime = now
+                    }
+                } else {
+                    clearPendingAutoMatch()
                 }
             }
+        } else {
+            clearPendingAutoMatch()
         }
 
         // 2. Otherwise fall back to normal app-level session tracking (with optional window title).
@@ -594,8 +627,14 @@ final class AutoTrackingService {
     }
 
     private func closeAllActiveSessions(at endTime: Date) {
+        clearPendingAutoMatch()
         closeActiveSession(at: endTime)
         closeActiveAutoMatchedSession(at: endTime)
+    }
+
+    private func clearPendingAutoMatch() {
+        pendingMatchTaskID = nil
+        pendingMatchStartTime = nil
     }
 
     private func closeActiveAutoMatchedSession(at endTime: Date) {

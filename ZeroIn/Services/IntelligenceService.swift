@@ -362,10 +362,20 @@ final class IntelligenceService {
 
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *), isAppleIntelligenceAvailable {
-            let todayStart = Calendar.current.startOfDay(for: .now)
+            let cal = Calendar.current
+            let now = Date.now
+            let todayStart = cal.startOfDay(for: now)
+            let yesterdayStart = cal.date(byAdding: .day, value: -1, to: todayStart) ?? todayStart
             let todaySeconds = sessions
-                .filter { $0.startTime >= todayStart }
-                .reduce(0.0) { $0 + $1.elapsedDuration() }
+                .filter { $0.startTime >= todayStart && $0.startTime <= now }
+                .reduce(0.0) { $0 + $1.elapsedDuration(at: now) }
+            let yesterdaySessions = sessions.filter { $0.startTime >= yesterdayStart && $0.startTime < todayStart }
+            let yesterdaySeconds = yesterdaySessions.reduce(0.0) { $0 + $1.elapsedDuration(at: now) }
+            let yesterdayTaskNames = Array(Set(yesterdaySessions.compactMap { $0.task?.title })).prefix(10)
+            let yesterdayCompleted = tasks.filter {
+                guard $0.isCompleted, let done = $0.completedAt else { return false }
+                return done >= yesterdayStart && done < todayStart
+            }.prefix(10).map(\.title)
             let taskSummary = tasks.prefix(30).map { t in
                 let proj = t.project?.name ?? "None"
                 let mins = Int(t.totalDuration() / 60)
@@ -376,6 +386,9 @@ final class IntelligenceService {
             let prompt = """
             User query: "\(trimmed)"
             Today's tracked time: \(TimeFormatting.formatCompact(todaySeconds))
+            Yesterday's tracked time: \(TimeFormatting.formatCompact(yesterdaySeconds))
+            Yesterday's tracked tasks: \(yesterdayTaskNames.isEmpty ? "None" : yesterdayTaskNames.joined(separator: ", "))
+            Yesterday's completed tasks: \(yesterdayCompleted.isEmpty ? "None" : yesterdayCompleted.joined(separator: ", "))
             Tasks:
             \(taskSummary)
             """
@@ -403,12 +416,23 @@ final class IntelligenceService {
 
     func heuristicSearch(query: String, tasks: [TaskItem]) -> [TaskItem] {
         let lower = query.lowercased()
+        let cal = Calendar.current
+        let todayStart = cal.startOfDay(for: .now)
+        let yesterdayStart = cal.date(byAdding: .day, value: -1, to: todayStart) ?? todayStart
         let tokens = lower.split(separator: " ").map(String.init)
         return tasks.filter { task in
+            if lower.contains("yesterday") {
+                if let completedAt = task.completedAt, completedAt >= yesterdayStart && completedAt < todayStart {
+                    return true
+                }
+                if task.sessions.contains(where: { $0.startTime >= yesterdayStart && $0.startTime < todayStart }) {
+                    return true
+                }
+            }
             if lower.contains("urgent") || lower.contains("high") {
                 if task.priority == .high { return true }
             }
-            if lower.contains("overdue"), let due = task.dueDate, !task.isCompleted, due < Calendar.current.startOfDay(for: .now) {
+            if lower.contains("overdue"), let due = task.dueDate, !task.isCompleted, due < todayStart {
                 return true
             }
             if lower.contains("today") && task.isIncludedInToday {
@@ -419,14 +443,31 @@ final class IntelligenceService {
         }
     }
 
-    func heuristicAnswer(query: String, tasks: [TaskItem], sessions: [TimeSession]) -> String {
+    func heuristicAnswer(query: String, tasks: [TaskItem], sessions: [TimeSession], now: Date = .now) -> String {
         let lower = query.lowercased()
         let cal = Calendar.current
-        let todayStart = cal.startOfDay(for: .now)
+        let todayStart = cal.startOfDay(for: now)
+        if lower.contains("yesterday") {
+            let yesterdayStart = cal.date(byAdding: .day, value: -1, to: todayStart) ?? todayStart
+            let yesterdaySessions = sessions.filter { $0.startTime >= yesterdayStart && $0.startTime < todayStart }
+            let yesterdaySeconds = yesterdaySessions.reduce(0.0) { $0 + $1.elapsedDuration(at: now) }
+            let workedNames = Array(Set(yesterdaySessions.compactMap { $0.task?.title })).sorted()
+            let completedNames = tasks.filter {
+                guard $0.isCompleted, let done = $0.completedAt else { return false }
+                return done >= yesterdayStart && done < todayStart
+            }.map(\.title)
+            let combined = Array(Set(workedNames + completedNames)).sorted()
+            if combined.isEmpty && yesterdaySeconds <= 0 {
+                return "Yesterday you had no logged sessions or completed tasks."
+            }
+            let summary = combined.prefix(4).joined(separator: ", ")
+            let suffix = combined.count > 4 ? " + \(combined.count - 4) more" : ""
+            return "Yesterday you tracked \(TimeFormatting.formatCompact(yesterdaySeconds))" + (combined.isEmpty ? "." : " on \(summary)\(suffix).")
+        }
         if lower.contains("how much") || lower.contains("hours") || lower.contains("time") {
             let todaySeconds = sessions
-                .filter { $0.startTime >= todayStart }
-                .reduce(0.0) { $0 + $1.elapsedDuration() }
+                .filter { $0.startTime >= todayStart && $0.startTime <= now }
+                .reduce(0.0) { $0 + $1.elapsedDuration(at: now) }
             return "You've tracked \(TimeFormatting.formatCompact(todaySeconds)) today across \(tasks.filter { !$0.isCompleted }.count) active tasks."
         }
         if lower.contains("overdue") {

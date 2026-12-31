@@ -246,7 +246,19 @@ final class AutoTrackingServiceTests: XCTestCase {
         windowTitle = "After Effects — Client_Reel.aep"
         service.isEnabled = true
 
-        // Prompts once and does not auto-start yet
+        // Does not notify immediately when the window is first opened
+        XCTAssertEqual(service.autoMatchMinimumMinutes, 2)
+        XCTAssertEqual(promptedTasks.count, 0)
+        XCTAssertFalse(engine.isRunning(task))
+
+        // Still below minimum dwell time (60s < 120s)
+        currentDate = currentDate.addingTimeInterval(60)
+        service.checkIdleState()
+        XCTAssertEqual(promptedTasks.count, 0)
+
+        // After staying in the matched window for the minimum limit (120s), prompts once
+        currentDate = currentDate.addingTimeInterval(60)
+        service.checkIdleState()
         XCTAssertEqual(promptedTasks.count, 1)
         XCTAssertEqual(promptedTasks.first?.taskID, task.id)
         XCTAssertFalse(engine.isRunning(task))
