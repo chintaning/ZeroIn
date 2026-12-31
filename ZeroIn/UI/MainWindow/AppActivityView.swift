@@ -29,9 +29,12 @@ struct AppActivityView: View {
         let start = calendar.startOfDay(for: selectedDay)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let now = autoTrackingService.currentTime
         return allAppSessions
             .filter { session in
                 guard session.startTime >= start && session.startTime < end else { return false }
+                let elapsed = session.elapsedDuration(at: session.isRunning ? now : .now)
+                guard elapsed >= AutoTrackingService.minimumSessionDuration else { return false }
                 if !query.isEmpty {
                     return session.appName.localizedCaseInsensitiveContains(query)
                 }

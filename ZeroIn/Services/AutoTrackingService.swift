@@ -433,10 +433,12 @@ final class AutoTrackingService {
         saveContext()
     }
 
-    /// Returns the active session (if >= 15s) or the most recent unassigned session from today.
+    static let minimumSessionDuration: TimeInterval = 60
+
+    /// Returns the active session (if >= 60s) or the most recent unassigned session from today (>= 60s).
     func latestAssignableSession() -> AppUsageSession? {
         let now = dateProvider()
-        if let active = activeSession, !active.isAssigned, active.elapsedDuration(at: now) >= 15 {
+        if let active = activeSession, !active.isAssigned, active.elapsedDuration(at: now) >= Self.minimumSessionDuration {
             return active
         }
         let startOfToday = Calendar.current.startOfDay(for: now)
@@ -445,7 +447,7 @@ final class AutoTrackingService {
             sortBy: [SortDescriptor(\.startTime, order: .reverse)]
         )
         let recent = (try? modelContext.fetch(descriptor)) ?? []
-        return recent.first(where: { $0.elapsedDuration(at: now) >= 15 })
+        return recent.first(where: { $0.elapsedDuration(at: now) >= Self.minimumSessionDuration })
     }
 
     // MARK: - Private Helpers
@@ -653,8 +655,8 @@ final class AutoTrackingService {
     private func closeActiveSession(at endTime: Date) {
         guard let session = activeSession else { return }
         let safeEnd = max(session.startTime, endTime)
-        if safeEnd.timeIntervalSince(session.startTime) < 15 {
-            // Discard brief (<15s) app-switch flickers (e.g. Cmd+Tab or Spotlight).
+        if safeEnd.timeIntervalSince(session.startTime) < Self.minimumSessionDuration {
+            // Discard brief (<60s) micro sessions and app-switch flickers.
             modelContext.delete(session)
         } else {
             session.endTime = safeEnd
