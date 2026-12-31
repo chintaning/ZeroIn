@@ -685,7 +685,7 @@ private extension TaskPriority {
         case "high": return .high
         case "medium", "med": return .medium
         case "low": return .low
-        case "none": return .none
+        case "none": return TaskPriority.none
         default: return nil
         }
     }

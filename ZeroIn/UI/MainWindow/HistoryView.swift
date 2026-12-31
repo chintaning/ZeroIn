@@ -586,11 +586,10 @@ struct HistoryView: View {
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            ForEach(Array(projectSummaries.enumerated()), id: \.element.id) { idx, item in
-                                let shade = max(0.25, 0.9 - Double(idx) * 0.16)
+                            ForEach(Array(projectSummaries.enumerated()), id: \.element.id) { _, item in
                                 HStack(spacing: 6) {
                                     Circle()
-                                        .fill(Color.primary.opacity(shade))
+                                        .fill(Color(hex: item.colorHex))
                                         .frame(width: 8, height: 8)
                                     Text(item.name)
                                         .font(.caption.weight(.semibold))

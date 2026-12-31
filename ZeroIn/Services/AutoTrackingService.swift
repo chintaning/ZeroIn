@@ -502,12 +502,21 @@ final class AutoTrackingService {
 
             switch autoMatchMode {
             case .autoStart:
-                closeActiveSession(at: now)
-                closeActiveAutoMatchedSession(at: now)
-                timerEngine?.play(task: matchedTask)
-                autoStartedTask = matchedTask
-                saveHeartbeat(now)
-                return
+                let minSeconds = TimeInterval(autoMatchMinimumMinutes * 60)
+                if pendingMatchTaskID == matchedTask.id, let start = pendingMatchStartTime {
+                    if now.timeIntervalSince(start) >= minSeconds {
+                        clearPendingAutoMatch()
+                        closeActiveSession(at: now)
+                        closeActiveAutoMatchedSession(at: now)
+                        timerEngine?.play(task: matchedTask)
+                        autoStartedTask = matchedTask
+                        saveHeartbeat(now)
+                        return
+                    }
+                } else {
+                    pendingMatchTaskID = matchedTask.id
+                    pendingMatchStartTime = now
+                }
 
             case .askWithNotification:
                 let lastPrompt = lastPromptedTaskTimes[matchedTask.id] ?? .distantPast

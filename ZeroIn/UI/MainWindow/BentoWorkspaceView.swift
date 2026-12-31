@@ -168,11 +168,12 @@ struct BentoWorkspaceView: View {
         }
 
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isNaturalQuestion = Self.isNaturalLanguageQuestion(query)
         let startOfToday = Calendar.current.startOfDay(for: .now)
         let endOfToday = Calendar.current.date(byAdding: .day, value: 1, to: startOfToday) ?? .now
 
         let filtered = scoped.filter { task in
-            if !query.isEmpty {
+            if !query.isEmpty && !isNaturalQuestion {
                 let matchesTitle = task.title.localizedCaseInsensitiveContains(query)
                 let matchesNotes = task.notes.localizedCaseInsensitiveContains(query)
                 let matchesProject = project?.name.localizedCaseInsensitiveContains(query) ?? false
@@ -515,6 +516,14 @@ struct BentoWorkspaceView: View {
         }
         let nextIndex = max(0, min(list.count - 1, idx + delta))
         selectedTask = list[nextIndex]
+    }
+
+    private static func isNaturalLanguageQuestion(_ query: String) -> Bool {
+        let lower = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !lower.isEmpty else { return false }
+        if lower.hasSuffix("?") { return true }
+        let triggers = ["how much", "what did", "yesterday", "hours", "time did", "did i"]
+        return triggers.contains { lower.contains($0) }
     }
 
     private func runAISearch() {
@@ -1100,14 +1109,27 @@ struct BentoWorkspaceView: View {
 
                 Spacer()
 
-                if todayTrackedDuration > 0 {
-                    Text("\(TimeFormatting.formatCompact(todayTrackedDuration)) today")
-                        .font(.caption.monospacedDigit().weight(.semibold))
+                let goalSeconds = TimeInterval(max(1, timerEngine.dailyGoalMinutes) * 60)
+                let goalRatio = min(1.0, max(0.0, todayTrackedDuration / goalSeconds))
+                let goalLabel = "\(TimeFormatting.formatCompact(todayTrackedDuration)) / \(TimeFormatting.formatCompact(goalSeconds))"
+                HStack(spacing: 6) {
+                    Text(goalLabel)
+                        .font(.caption2.monospacedDigit().weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(Color.primary.opacity(0.06)))
+                    Capsule()
+                        .fill(Color.primary.opacity(0.12))
+                        .frame(width: 44, height: 5)
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(themeManager.accentFill(for: colorScheme))
+                                .frame(width: max(goalRatio > 0 ? 5 : 0, 44 * goalRatio), height: 5)
+                        }
+                        .clipShape(Capsule())
                 }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3.5)
+                .background(Capsule().fill(Color.primary.opacity(0.06)))
+                .help("Daily focus goal")
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {

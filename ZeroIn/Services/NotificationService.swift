@@ -85,6 +85,9 @@ final class NotificationService: MilestoneScheduling {
     private nonisolated static let timeBlockPrefix = "zeroin.timeblock."
     nonisolated static let autoMatchCategoryIdentifier = "zeroin.autoMatchPrompt"
     nonisolated static let autoMatchStartActionIdentifier = "zeroin.autoMatch.startTask"
+    nonisolated static let timeBlockCategoryIdentifier = "zeroin.timeblockPrompt"
+    nonisolated static let timeBlockStartActionIdentifier = "zeroin.timeblock.startTask"
+    nonisolated static let timeBlockSnoozeActionIdentifier = "zeroin.timeblock.snooze5m"
 
     private var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -252,13 +255,49 @@ final class NotificationService: MilestoneScheduling {
             title: "Start Timer",
             options: []
         )
-        let category = UNNotificationCategory(
+        let autoMatchCategory = UNNotificationCategory(
             identifier: Self.autoMatchCategoryIdentifier,
             actions: [startAction],
             intentIdentifiers: [],
             options: []
         )
-        UNUserNotificationCenter.current().setNotificationCategories([category])
+        let blockStartAction = UNNotificationAction(
+            identifier: Self.timeBlockStartActionIdentifier,
+            title: "Start Timer",
+            options: []
+        )
+        let blockSnoozeAction = UNNotificationAction(
+            identifier: Self.timeBlockSnoozeActionIdentifier,
+            title: "Snooze 5m",
+            options: []
+        )
+        let timeBlockCategory = UNNotificationCategory(
+            identifier: Self.timeBlockCategoryIdentifier,
+            actions: [blockStartAction, blockSnoozeAction],
+            intentIdentifiers: [],
+            options: []
+        )
+        UNUserNotificationCenter.current().setNotificationCategories([autoMatchCategory, timeBlockCategory])
+    }
+
+    func snoozeTimeBlockReminder(taskID: UUID, taskTitle: String, minutes: Int = 5) {
+        guard isAppBundle else { return }
+        requestAuthorizationIfNeeded()
+
+        let content = UNMutableNotificationContent()
+        content.title = "Upcoming Block · \(taskTitle)"
+        content.body = "Snoozed reminder — ready to start?"
+        content.sound = .default
+        content.userInfo = ["taskID": taskID.uuidString, "taskTitle": taskTitle]
+        content.categoryIdentifier = Self.timeBlockCategoryIdentifier
+
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(max(1, minutes) * 60), repeats: false)
+        let request = UNNotificationRequest(
+            identifier: "\(Self.timeBlockPrefix)snooze.\(taskID.uuidString)",
+            content: content,
+            trigger: trigger
+        )
+        UNUserNotificationCenter.current().add(request)
     }
 
     func sendAutoMatchPrompt(taskID: UUID, taskTitle: String, appName: String, windowTitle: String?) {
@@ -393,6 +432,10 @@ final class NotificationService: MilestoneScheduling {
             content.title = item.title
             content.body = item.body
             content.sound = .default
+            if let taskID = item.taskID {
+                content.userInfo = ["taskID": taskID.uuidString, "taskTitle": item.taskTitle]
+            }
+            content.categoryIdentifier = Self.timeBlockCategoryIdentifier
 
             let interval = max(1, item.fireDate.timeIntervalSince(now))
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
@@ -438,7 +481,7 @@ final class NotificationService: MilestoneScheduling {
         leadMinutes: Int,
         now: Date = .now,
         maxCount: Int = 32
-    ) -> [(sessionID: UUID, fireDate: Date, title: String, body: String)] {
+    ) -> [(sessionID: UUID, taskID: UUID?, taskTitle: String, fireDate: Date, title: String, body: String)] {
         let clampedLead = max(1, min(120, leadMinutes))
         let leadSeconds = TimeInterval(clampedLead * 60)
 
@@ -468,6 +511,8 @@ final class NotificationService: MilestoneScheduling {
 
             return (
                 sessionID: session.id,
+                taskID: session.task?.id,
+                taskTitle: taskTitle,
                 fireDate: fireDate,
                 title: "Upcoming Block · \(taskTitle)",
                 body: body

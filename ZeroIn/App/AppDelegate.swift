@@ -141,20 +141,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         didReceive response: UNNotificationResponse
     ) async {
         let content = response.notification.request.content
-        guard content.categoryIdentifier == NotificationService.autoMatchCategoryIdentifier else {
-            return
-        }
         let action = response.actionIdentifier
-        guard action == UNNotificationDefaultActionIdentifier
-            || action == NotificationService.autoMatchStartActionIdentifier else {
-            return
-        }
         guard let rawID = content.userInfo["taskID"] as? String,
               let taskID = UUID(uuidString: rawID) else {
             return
         }
-        await MainActor.run {
-            self.autoTrackingService?.startAutoMatchedTaskFromNotification(taskID: taskID)
+
+        if content.categoryIdentifier == NotificationService.autoMatchCategoryIdentifier,
+           (action == UNNotificationDefaultActionIdentifier || action == NotificationService.autoMatchStartActionIdentifier) {
+            await MainActor.run {
+                self.autoTrackingService?.startAutoMatchedTaskFromNotification(taskID: taskID)
+            }
+        } else if content.categoryIdentifier == NotificationService.timeBlockCategoryIdentifier {
+            if action == UNNotificationDefaultActionIdentifier || action == NotificationService.timeBlockStartActionIdentifier {
+                await MainActor.run {
+                    self.autoTrackingService?.startAutoMatchedTaskFromNotification(taskID: taskID)
+                }
+            } else if action == NotificationService.timeBlockSnoozeActionIdentifier {
+                let taskTitle = (content.userInfo["taskTitle"] as? String) ?? "Scheduled Task"
+                await MainActor.run {
+                    NotificationService.shared.snoozeTimeBlockReminder(taskID: taskID, taskTitle: taskTitle, minutes: 5)
+                }
+            }
         }
     }
 }

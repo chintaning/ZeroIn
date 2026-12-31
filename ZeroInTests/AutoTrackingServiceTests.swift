@@ -172,6 +172,13 @@ final class AutoTrackingServiceTests: XCTestCase {
         windowTitle = "After Effects — Client_Reel_v2.aep"
         service.isEnabled = true
 
+        // Waits for minimum dwell time before auto-starting
+        XCTAssertNil(service.autoStartedTask)
+        XCTAssertFalse(engine.isRunning(task))
+
+        currentDate = currentDate.addingTimeInterval(TimeInterval(service.autoMatchMinimumMinutes * 60))
+        service.checkIdleState()
+
         XCTAssertEqual(service.autoStartedTask?.id, task.id)
         XCTAssertTrue(engine.isRunning(task))
         XCTAssertNil(service.activeSession)
@@ -210,6 +217,9 @@ final class AutoTrackingServiceTests: XCTestCase {
         frontmostApp = ("Xcode", "com.apple.dt.Xcode")
         windowTitle = "ZeroIn — BentoWorkspaceView.swift"
         service.isEnabled = true
+
+        currentDate = currentDate.addingTimeInterval(TimeInterval(service.autoMatchMinimumMinutes * 60))
+        service.checkIdleState()
 
         XCTAssertEqual(service.autoStartedTask?.id, todayTask.id)
         XCTAssertTrue(engine.isRunning(todayTask))
