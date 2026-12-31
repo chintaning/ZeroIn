@@ -26,6 +26,7 @@ struct MainWindowView: View {
     @Environment(TimerEngine.self) private var timerEngine
     @Environment(ThemeManager.self) private var themeManager
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.modelContext) private var modelContext
 
     @Query(sort: [SortDescriptor(\Project.sortOrder), SortDescriptor(\Project.createdAt)])
     private var projects: [Project]
@@ -154,6 +155,12 @@ struct MainWindowView: View {
             timerEngine.toggle(task: selectedTask)
             return .handled
         }
+        .onAppear {
+            consumePendingOpenTaskIfNeeded()
+        }
+        .onChange(of: timerEngine.pendingOpenTaskID) { _, _ in
+            consumePendingOpenTaskIfNeeded()
+        }
         .frame(minWidth: 860, minHeight: 560)
         .confirmationDialog(
             "Delete Project \"\(projectToDelete?.name ?? "")\"?",
@@ -177,6 +184,23 @@ struct MainWindowView: View {
             }
         } message: {
             Text("Tasks in this project will be kept in All Tasks as unassigned rather than deleted.")
+        }
+    }
+
+    private func consumePendingOpenTaskIfNeeded() {
+        guard let targetID = timerEngine.pendingOpenTaskID else { return }
+        timerEngine.pendingOpenTaskID = nil
+        if let match = incompleteTasks.first(where: { $0.id == targetID }) {
+            withAnimation(ZeroInMotion.panelEaseInCubic) {
+                selectedTask = match
+            }
+            return
+        }
+        let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate { $0.id == targetID })
+        if let fetched = (try? modelContext.fetch(descriptor))?.first {
+            withAnimation(ZeroInMotion.panelEaseInCubic) {
+                selectedTask = fetched
+            }
         }
     }
 

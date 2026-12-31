@@ -180,7 +180,7 @@ struct MenuBarPopoverView: View {
 
                         LazyVStack(spacing: 2) {
                             ForEach(orderedTasksForDisplay) { task in
-                                MenuBarTaskRow(task: task)
+                                MenuBarTaskRow(task: task, onOpenInApp: openTaskInApp)
                             }
                         }
                         .animation(ZeroInMotion.easeInCubic, value: orderedTasksForDisplay.map(\.id))
@@ -211,7 +211,8 @@ struct MenuBarPopoverView: View {
                                             filterUnassignedOnly = true
                                         }
                                     }
-                                }
+                                },
+                                onOpenTask: openTaskInApp
                             )
                         }
                     }
@@ -261,6 +262,11 @@ struct MenuBarPopoverView: View {
         .onAppear {
             isQuickAddFocused = true
         }
+    }
+
+    private func openTaskInApp(_ task: TaskItem) {
+        timerEngine.pendingOpenTaskID = task.id
+        openMainWindow()
     }
 
     private var autoTrackingStatusBar: some View {
@@ -811,6 +817,7 @@ private struct MenuBarTaskRow: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let task: TaskItem
+    var onOpenInApp: ((TaskItem) -> Void)? = nil
     @State private var isHovered = false
 
     private var isRunning: Bool {
@@ -928,6 +935,9 @@ private struct MenuBarTaskRow: View {
                 .fill(isRunning ? accentColor.opacity(0.10) : (isHovered ? Color.primary.opacity(0.06) : Color.clear))
         )
         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onTapGesture(count: 2) {
+            onOpenInApp?(task)
+        }
         .onHover { hovering in
             withAnimation(.easeInOut(duration: 0.1)) {
                 isHovered = hovering
@@ -1028,6 +1038,7 @@ private struct MenuBarBentoTile: View {
     let title: String
     let tasks: [TaskItem]
     let onExpand: () -> Void
+    var onOpenTask: ((TaskItem) -> Void)? = nil
 
     private var accentColor: Color {
         project.map { Color(hex: $0.colorHex) } ?? themeManager.accentColor
@@ -1078,7 +1089,7 @@ private struct MenuBarBentoTile: View {
 
             VStack(spacing: 2) {
                 ForEach(tasks.prefix(3)) { task in
-                    MenuBarTaskRow(task: task)
+                    MenuBarTaskRow(task: task, onOpenInApp: onOpenTask)
                 }
             }
 

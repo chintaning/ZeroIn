@@ -109,6 +109,7 @@ final class TimerEngine {
     private(set) var activeSessionsByTaskID: [UUID: TimeSession] = [:]
     private(set) var activeTasksOrdered: [TaskItem] = []
     private(set) var currentTime: Date
+    var pendingOpenTaskID: UUID?
 
     var activeTask: TaskItem? {
         activeTasksOrdered.last
